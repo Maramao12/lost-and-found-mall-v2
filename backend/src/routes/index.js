@@ -37,6 +37,7 @@ router.use("/zones", require("./zoneRoutes"));
 
 // Binôme 2 : recherche
 router.use("/search", require("./search.routes"));
+router.use("/notifications", require("./notification.routes"));
 
 // Binôme 3 : matching et correspondances
 router.use("/correspondances", require("./matching.routes"));
