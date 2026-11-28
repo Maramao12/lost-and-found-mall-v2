@@ -20,6 +20,10 @@ const Declaration = require("../models/Declaration");
 const Correspondance = require("../models/Correspondance");
 const Signalement = require("../models/Signalement");
 const { TYPE_DECLARATION, STATUT_DECLARATION } = require("../constants/enums");
+const {
+  getStatsParZone,
+  getStatsParCategorie,
+} = require("../services/stats.service");
 
 const FUSEAU = "Africa/Tunis";
 const MS_PAR_JOUR = 24 * 3600 * 1000;
@@ -323,14 +327,24 @@ async function evolution(req, res) {
 
 // GET /api/admin/stats/par-zone
 async function parZone(req, res) {
-  const data = await repartition("zoneId", "zones");
-  res.json({ success: true, data: data });
+  const resultat = await getStatsParZone(req.query);
+
+  res.json({
+    success: true,
+    data: resultat.data,
+    pagination: resultat.pagination,
+  });
 }
 
 // GET /api/admin/stats/par-categorie
 async function parCategorie(req, res) {
-  const data = await repartition("categorieId", "categories");
-  res.json({ success: true, data: data });
+  const resultat = await getStatsParCategorie(req.query);
+
+  res.json({
+    success: true,
+    data: resultat.data,
+    pagination: resultat.pagination,
+  });
 }
 
 // ---------------------------------------------------------------------

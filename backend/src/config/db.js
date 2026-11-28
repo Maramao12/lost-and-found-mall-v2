@@ -10,7 +10,9 @@ async function connectDB() {
   // 1) On lit l'adresse dans le fichier .env (jamais écrite en dur)
   const uri = process.env.MONGODB_URI;
   if (!uri) {
-    throw new Error("MONGODB_URI est absente : créez backend/.env à partir de .env.example");
+    throw new Error(
+      "MONGODB_URI est absente : créez backend/.env à partir de .env.example",
+    );
   }
 
   // 2) Refuse les filtres de recherche inconnus (plus sûr)
