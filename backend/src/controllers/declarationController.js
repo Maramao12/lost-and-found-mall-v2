@@ -37,6 +37,7 @@ const Declaration = require("../models/Declaration");
 const Categorie = require("../models/Categorie");
 const Zone = require("../models/Zone");
 const AppError = require("../utils/AppError");
+const Notification = require("../models/Notification");
 
 // ---------------------------------------------------------------------
 // Outils internes
@@ -304,8 +305,25 @@ async function changeStatus(req, res) {
   declaration.dateModification = new Date();
   await declaration.save();
 
-  // TODO (avec les binômes 3 et 4) : notification STATUT_MODIFIE ou
-  // OBJET_RESTITUE, et mise à jour des correspondances liées.
+  // Notification : seulement si c'est un admin (jamais l'auteur de l'action)
+  if (!estAuteur(declaration, req.user)) {
+    await Notification.create({
+      utilisateurId: declaration.auteurId,
+      titre:
+        nouveau === "RESTITUEE"
+          ? "Objet restitué"
+          : "Statut de votre déclaration modifié",
+      message:
+        'Le statut de votre déclaration "' +
+        declaration.titre +
+        '" est passé à ' +
+        nouveau +
+        " (modifié par l'administration).",
+      type: nouveau === "RESTITUEE" ? "OBJET_RESTITUE" : "STATUT_MODIFIE",
+    });
+  }
+
+  // TODO (binôme 3) : mise à jour des correspondances liées.
   res.json({ success: true, data: { declaration: declaration } });
 }
 
@@ -357,8 +375,21 @@ async function remove(req, res) {
   declaration.dateModification = new Date();
   await declaration.save();
 
+  // Notification : seulement si c'est un admin qui supprime
+  if (!auteur) {
+    await Notification.create({
+      utilisateurId: declaration.auteurId,
+      titre: "Déclaration supprimée par l'administration",
+      message:
+        'Votre déclaration "' +
+        declaration.titre +
+        '" a été supprimée. Motif : ' +
+        req.body.motif,
+      type: "STATUT_MODIFIE",
+    });
+  }
+
   // TODO (binôme 3) : annuler les correspondances PROPOSEE / A_VERIFIER liées.
-  // TODO (binôme 4) : journaliser le motif et notifier l'auteur si suppression par un admin.
   res.json({
     success: true,
     data: { message: "Déclaration supprimée", declaration: declaration },
