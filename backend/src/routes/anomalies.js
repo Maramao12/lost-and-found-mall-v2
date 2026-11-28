@@ -177,5 +177,51 @@ router.get("/anomalies", auth, requireAdmin, async (req, res, next) => {
     next(err);
   }
 });
+// Bloquer un membre suspect (suppression logique : actif = false)
+router.patch(
+  "/anomalies/:id/bloquer",
+  auth,
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      if (!mongoose.isValidObjectId(id)) {
+        return res
+          .status(400)
+          .json({ success: false, message: "Identifiant invalide" });
+      }
+
+      const users = mongoose.connection.db.collection("utilisateurs");
+      const _id = new mongoose.Types.ObjectId(id);
+      const membre = await users.findOne({ _id });
+
+      if (!membre) {
+        return res
+          .status(404)
+          .json({ success: false, message: "Membre introuvable" });
+      }
+      if (membre.role !== "MEMBRE") {
+        return res
+          .status(403)
+          .json({
+            success: false,
+            message: "Seuls les membres peuvent être bloqués",
+          });
+      }
+      if (membre.actif === false) {
+        return res.json({
+          success: true,
+          message: "Ce membre est déjà bloqué",
+          user_id: id,
+        });
+      }
+
+      await users.updateOne({ _id }, { $set: { actif: false } });
+      res.json({ success: true, message: "Membre bloqué", user_id: id });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 module.exports = router;
