@@ -256,9 +256,71 @@ async function rechercherNotificationsAdmin(filtres = {}, options = {}) {
   return executerRecherche(query, options);
 }
 
+// ============================================================
+// 3. COMPTER LES NOTIFICATIONS NON LUES D'UN MEMBRE
+// ============================================================
+async function compterNotificationsNonLues(membreId) {
+  const id = verifierObjectId(membreId, "membreId");
+  return Notification.countDocuments({ utilisateurId: id, lue: false });
+}
+
+// ============================================================
+// 4. MARQUER UNE NOTIFICATION COMME LUE
+// Seul le destinataire peut le faire : le propriétaire fait partie du filtre.
+// ============================================================
+async function marquerCommeLue(notificationId, membreId) {
+  const idNotification = verifierObjectId(notificationId, "notificationId");
+  const idMembre = verifierObjectId(membreId, "membreId");
+
+  // Mise à jour atomique : modifie seulement si elle est à lui ET non lue
+  const modifiee = await Notification.findOneAndUpdate(
+    { _id: idNotification, utilisateurId: idMembre, lue: false },
+    { $set: { lue: true, dateLecture: new Date() } },
+    { new: true },
+  ).lean();
+
+  if (modifiee) {
+    return modifiee;
+  }
+
+  // Pas modifiée : soit déjà lue, soit inexistante, soit à quelqu'un d'autre
+  const existante = await Notification.findOne({
+    _id: idNotification,
+    utilisateurId: idMembre,
+  }).lean();
+
+  if (!existante) {
+    // 404 aussi pour la notification d'un autre : on ne révèle pas qu'elle existe
+    throw new AppError(
+      404,
+      "NOTIFICATION_NOT_FOUND",
+      "Notification introuvable.",
+    );
+  }
+
+  return existante; // déjà lue : l'opération est répétable sans erreur
+}
+
+// ============================================================
+// 5. MARQUER TOUTES LES NOTIFICATIONS D'UN MEMBRE COMME LUES
+// ============================================================
+async function marquerToutesCommeLues(membreId) {
+  const id = verifierObjectId(membreId, "membreId");
+
+  const resultat = await Notification.updateMany(
+    { utilisateurId: id, lue: false },
+    { $set: { lue: true, dateLecture: new Date() } },
+  );
+
+  return { modifiees: resultat.modifiedCount };
+}
+
 module.exports = {
   getNotificationsMembre,
   rechercherNotificationsAdmin,
+  compterNotificationsNonLues,
+  marquerCommeLue,
+  marquerToutesCommeLues,
   construireFiltresNotifications,
   construirePagination,
   construireTri,
