@@ -20,7 +20,12 @@ const MAX_PROPOSITIONS = 3; // Top 3 maximum
 async function executerMatchingPourDeclaration(declarationId) {
   const declarationSource = await Declaration.findById(declarationId);
 
-  if (!declarationSource || declarationSource.statut !== "PUBLIEE") {
+    // Seules les déclarations PUBLIEES et NON MASQUÉES participent au matching
+  if (
+    !declarationSource ||
+    declarationSource.statut !== "PUBLIEE" ||
+    declarationSource.moderation?.estMasquee === true
+  ) {
     return null;
   }
 
@@ -29,6 +34,7 @@ async function executerMatchingPourDeclaration(declarationId) {
   const candidates = await Declaration.find({
     type: typeOppose,
     statut: "PUBLIEE",
+    "moderation.estMasquee": { $ne: true }, // exclut les déclarations masquées
     auteurId: { $ne: declarationSource.auteurId },
   });
 
