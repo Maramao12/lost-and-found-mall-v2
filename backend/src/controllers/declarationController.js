@@ -38,6 +38,9 @@ const Categorie = require("../models/Categorie");
 const Zone = require("../models/Zone");
 const AppError = require("../utils/AppError");
 const Notification = require("../models/Notification");
+const {
+  annulerCorrespondancesOuvertes,
+} = require("./correspondance.controller");
 
 // ---------------------------------------------------------------------
 // Outils internes
@@ -192,6 +195,20 @@ async function getOne(req, res) {
 
   // Une déclaration supprimée est invisible, sauf pour son auteur et l'admin
   if (declaration.statut === "SUPPRIMEE") {
+    const auteurId = declaration.auteurId && declaration.auteurId._id;
+    const proprietaire = String(auteurId) === String(req.user._id);
+    if (!proprietaire && !estAdmin(req.user)) {
+      throw new AppError(
+        404,
+        "DECLARATION_NOT_FOUND",
+        "Déclaration introuvable",
+      );
+    }
+  }
+
+  // Une déclaration masquée par l'administration est invisible,
+  // sauf pour son auteur et l'admin
+  if (declaration.moderation && declaration.moderation.estMasquee === true) {
     const auteurId = declaration.auteurId && declaration.auteurId._id;
     const proprietaire = String(auteurId) === String(req.user._id);
     if (!proprietaire && !estAdmin(req.user)) {
@@ -399,7 +416,17 @@ async function remove(req, res) {
     }
   }
 
-  // TODO (binôme 3) : annuler les correspondances PROPOSEE / A_VERIFIER liées.
+  // Annule les correspondances encore ouvertes (PROPOSEE / A_VERIFIER) liées à
+  // cette déclaration et prévient l'auteur de l'autre déclaration.
+  try {
+    await annulerCorrespondancesOuvertes({
+      declarationIds: [declaration._id],
+      motif: "Déclaration supprimée",
+    });
+  } catch (e) {
+    console.error("Correspondances non annulées :", e.message);
+  }
+
   res.json({
     success: true,
     data: { message: "Déclaration supprimée", declaration: declaration },
