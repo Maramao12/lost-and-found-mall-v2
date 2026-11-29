@@ -5,15 +5,23 @@
    ===================================================================== */
 
 const express = require("express");
+
 const cors = require("cors");
 const helmet = require("helmet");
 
 const routes = require("./routes");
 const { notFound, errorHandler } = require("./middlewares/errorHandler");
 const { apiLimiter } = require("./middlewares/rateLimiter");
-
+const swaggerUi = require("swagger-ui-express"); //swagger
 const app = express();
 
+// DOCUMENTATION SWAGGER : http://localhost:5000/api-docs
+try {
+  const swaggerDocument = require("../docs/swagger-output.json");
+  app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+} catch (err) {
+  console.warn("Doc Swagger absente : lancez d'abord  npm run swagger");
+}
 // 0) SÉCURITÉ : en-têtes HTTP protecteurs (helmet) -> binôme 1
 app.use(helmet());
 
