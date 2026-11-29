@@ -1,4 +1,4 @@
-﻿const { z } = require("zod");
+const { z } = require("zod");
 const { TYPE_NOTIFICATION } = require("../constants/enums");
 const { objectId, dateJour } = require("./searchValidator");
 

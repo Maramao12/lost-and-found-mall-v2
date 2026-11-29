@@ -209,7 +209,7 @@ async function resolveReport(id, adminId, donnees) {
 
   await signalement.save();
 
-  // 6. Notification du membre qui a effectué le signalement
+  // 6. Notification du membre qui a signalé
   let message = "";
 
   if (decision === "NON_JUSTIFIE") {
@@ -220,24 +220,7 @@ async function resolveReport(id, adminId, donnees) {
     message = "Votre signalement a été examiné. La déclaration a été masquée.";
   }
 
-  // Notifier le signaleur
   await notifierMembre(signalement.membreId, "Signalement traité", message);
-
-  // 7. Si la décision est JUSTIFIE_MASQUER,
-  // notifier également l'auteur de la déclaration.
-  if (decision === "JUSTIFIE_MASQUER") {
-    // Éviter d'envoyer deux notifications au même utilisateur.
-    const signaleurId = signalement.membreId?.toString();
-    const auteurId = declaration.auteurId?.toString();
-
-    if (auteurId && auteurId !== signaleurId) {
-      await notifierMembre(
-        declaration.auteurId,
-        "Déclaration masquée",
-        `Votre déclaration "${declaration.titre}" a été masquée par l'administration à la suite d'un signalement. Motif : ${commentaireAdmin || signalement.description}`,
-      );
-    }
-  }
 
   return {
     signalement,

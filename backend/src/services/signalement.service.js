@@ -16,8 +16,6 @@
 const mongoose = require("mongoose");
 const Signalement = require("../models/Signalement");
 const Declaration = require("../models/Declaration");
-const Notification = require("../models/Notification");
-const Utilisateur = require("../models/Utilisateur");
 const AppError = require("../utils/AppError");
 const { MOTIF_SIGNALEMENT } = require("../constants/enums");
 
@@ -145,41 +143,14 @@ async function creerSignalement({
   }
 
   try {
-    // 1. Créer le signalement
-    const nouveauSignalement = await Signalement.create({
+    return await Signalement.create({
       declarationId: declarationObjectId,
       membreId: membreObjectId,
       motif,
       description,
     });
-    // 2. Récupérer les administrateurs actifs
-    const administrateurs = await Utilisateur.find({
-      role: "ADMIN",
-      actif: true,
-    }).select("_id");
-
-    // 3. Notifier les administrateurs
-    if (administrateurs.length > 0) {
-      const notifications = administrateurs.map((admin) => ({
-        utilisateurId: admin._id,
-        titre: "Nouveau signalement",
-        message: `Une déclaration a été signalée. Motif : ${motif}.`,
-        type: "NOUVEAU_SIGNALEMENT",
-      }));
-
-      try {
-        await Notification.insertMany(notifications);
-      } catch (erreurNotification) {
-        // Ne pas annuler le signalement si la notification échoue
-        console.error(
-          "Erreur lors de la création des notifications admin :",
-          erreurNotification.message,
-        );
-      }
-    }
-
-    return nouveauSignalement;
   } catch (erreur) {
+    // Protection supplémentaire si un index unique existe.
     if (erreur.code === 11000) {
       throw new AppError(
         409,
