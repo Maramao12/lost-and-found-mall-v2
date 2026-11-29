@@ -9,9 +9,14 @@
                     jeton, statut = PUBLIEE (jamais choisis par le client).
                     dateEvenement (date de perte / de découverte) est
                     obligatoire et ne peut pas être dans le futur.
-   Consultation   : utilisateur connecté. Seuls nom/prénom de l'auteur sont
-                    exposés (jamais email ni téléphone). Une déclaration
-                    SUPPRIMEE n'est visible que par son auteur et un admin.
+   Consultation   : un MEMBRE ne consulte que SES déclarations (règle
+                    anti-fraude, validée avec l'enseignant : personne ne
+                    peut lire la déclaration d'un autre pour la revendiquer).
+                    Un ADMIN consulte tout, y compris les déclarations
+                    masquées ou supprimées. Réponse 404 (et non 403) pour
+                    ne pas révéler l'existence d'une déclaration d'autrui.
+                    Seuls nom/prénom de l'auteur sont exposés (jamais
+                    email ni téléphone).
    Modification   : AUTEUR SEULEMENT (l'admin modère par suppression).
                     - PUBLIEE   : titre, description, dateEvenement, photo,
                                   catégorie, zone
@@ -24,10 +29,15 @@
    Suppression    : auteur ou admin, LOGIQUE (statut SUPPRIMEE).
                     Refusée si EN_COURS (remise en cours) ou RESTITUEE
                     (historique à conserver). Admin : motif obligatoire.
+                    Les correspondances ouvertes liées sont annulées.
    Changement de  : auteur ou admin. Transitions permises :
    statut           PUBLIEE  -> EN_COURS | RESTITUEE
                     EN_COURS -> PUBLIEE  | RESTITUEE
                     RESTITUEE et SUPPRIMEE sont des états finaux.
+   Notifications  : l'auteur est notifié quand un ADMIN change le statut
+                    de sa déclaration ou la supprime (avec le motif).
+                    Jamais de notification pour sa propre action. Une
+                    notification en échec ne fait pas échouer l'action.
    Compte         : la désactivation d'un compte ne touche pas ses
    désactivé        déclarations (elles gardent l'historique et les
                     correspondances).
@@ -193,31 +203,13 @@ async function getOne(req, res) {
   if (!declaration)
     throw new AppError(404, "DECLARATION_NOT_FOUND", "Déclaration introuvable");
 
-  // Une déclaration supprimée est invisible, sauf pour son auteur et l'admin
-  if (declaration.statut === "SUPPRIMEE") {
-    const auteurId = declaration.auteurId && declaration.auteurId._id;
-    const proprietaire = String(auteurId) === String(req.user._id);
-    if (!proprietaire && !estAdmin(req.user)) {
-      throw new AppError(
-        404,
-        "DECLARATION_NOT_FOUND",
-        "Déclaration introuvable",
-      );
-    }
-  }
-
-  // Une déclaration masquée par l'administration est invisible,
-  // sauf pour son auteur et l'admin
-  if (declaration.moderation && declaration.moderation.estMasquee === true) {
-    const auteurId = declaration.auteurId && declaration.auteurId._id;
-    const proprietaire = String(auteurId) === String(req.user._id);
-    if (!proprietaire && !estAdmin(req.user)) {
-      throw new AppError(
-        404,
-        "DECLARATION_NOT_FOUND",
-        "Déclaration introuvable",
-      );
-    }
+  // Règle anti-fraude : un membre ne consulte QUE ses propres déclarations.
+  // L'administrateur consulte tout (y compris masquées et supprimées).
+  // 404 (et non 403) : on ne révèle même pas l'existence de la déclaration.
+  const auteurId = declaration.auteurId && declaration.auteurId._id;
+  const proprietaire = String(auteurId) === String(req.user._id);
+  if (!proprietaire && !estAdmin(req.user)) {
+    throw new AppError(404, "DECLARATION_NOT_FOUND", "Déclaration introuvable");
   }
 
   res.json({ success: true, data: { declaration: declaration } });
