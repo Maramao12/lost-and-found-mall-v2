@@ -2,12 +2,20 @@
    Routes API : Matching IA + Vérification des correspondances
    ===================================================================== */
 
+/* =====================================================================
+   Routes de matching et de correspondances
+   ===================================================================== */
+
 const express = require("express");
 const { authenticate } = require("../middlewares/auth");
 const { z } = require("zod");
+
 const router = express.Router();
+
 router.use(authenticate);
+
 const controller = require("../controllers/matching.controller");
+
 const {
   getCorrespondanceById,
   envoyerPreuve,

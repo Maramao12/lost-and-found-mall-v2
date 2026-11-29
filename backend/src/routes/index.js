@@ -37,13 +37,17 @@ router.use("/zones", require("./zoneRoutes"));
 
 // BinÃ´me 2 : recherche
 router.use("/search", require("./search.routes"));
+router.use("/notifications", require("./notification.routes"));
 
 // BinÃ´me 3 : matching et correspondances
 router.use("/correspondances", require("./matching.routes"));
 
-// BinÃ´me 4 : administration et signalements
+// Binôme 4 : administration et signalements
+router.use("/admin/stats", require("./adminStatsRoutes"));
 router.use("/admin", require("./admin.routes"));
 router.use("/signalements", require("./signalement.routes"));
 router.use("/notifications", require("./notification.routes"));
 
+// Binôme 5 : détection d'anomalies basée sur les graphes
+router.use("/admin", require("./anomalies"));
 module.exports = router;

@@ -18,6 +18,10 @@ const Declaration = require("../models/Declaration");
 const Notification = require("../models/Notification");
 const AppError = require("../utils/AppError");
 const Utilisateur = require("../models/Utilisateur");
+const {
+  construireRequeteRecherche,
+  construireTri,
+} = require("./search.service");
 
 // =====================================================================
 // OUTIL : vérifier l'existence d'un signalement
@@ -247,18 +251,36 @@ async function resolveReport(id, adminId, donnees) {
 // Liste et filtrage des déclarations
 // =====================================================================
 async function getDeclarations(filtres) {
-  const { page, limit, type, statut, masquee, search } = filtres;
+  const {
+    page,
+    limit,
+    type,
+    statut,
+    masquee,
+    search,
+    auteurId,
+    q,
+    zoneId,
+    categorieId,
+    dateDebut,
+    dateFin,
+    sort,
+  } = filtres;
 
-  const filtre = {};
+  // Moteur du binôme 2 : texte (index idx_texte), type, statut, catégorie,
+  // zone et dates de l'événement. Même logique et mêmes erreurs que /api/search.
+  const filtre = construireRequeteRecherche({
+    keyword: q,
+    type,
+    statut,
+    zoneId,
+    categorieId,
+    dateDebut,
+    dateFin,
+  });
+  const tri = construireTri(sort);
 
-  if (type) {
-    filtre.type = type;
-  }
-
-  if (statut) {
-    filtre.statut = statut;
-  }
-
+  // Filtres propres à la supervision et à la modération
   if (masquee === "true") {
     filtre["moderation.estMasquee"] = true;
   }
@@ -271,13 +293,25 @@ async function getDeclarations(filtres) {
     filtre.titre = { $regex: search, $options: "i" };
   }
 
+  if (auteurId) {
+    filtre.auteurId = auteurId;
+  }
+
+  // Avec un mot-clé, les résultats les plus pertinents passent d'abord
+  const avecTexte = Boolean(q && q.trim());
+  let requete = avecTexte
+    ? Declaration.find(filtre, { score: { $meta: "textScore" } }).sort({
+        score: { $meta: "textScore" },
+        ...tri,
+      })
+    : Declaration.find(filtre).sort(tri);
+
   const [declarations, total] = await Promise.all([
-    Declaration.find(filtre)
-      .populate("auteurId", "nom prenom")
+    requete
+      .populate("auteurId", "nom prenom email actif")
       .populate("categorieId", "nom")
       .populate("zoneId", "nom emplacement")
       .populate("moderation.adminId", "nom prenom")
-      .sort({ dateCreation: -1 })
       .skip((page - 1) * limit)
       .limit(limit),
 

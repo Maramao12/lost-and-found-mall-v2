@@ -145,21 +145,20 @@ async function creerSignalement({
   }
 
   try {
-    // 1. Enregistrer le signalement
+    // 1. Créer le signalement
     const nouveauSignalement = await Signalement.create({
       declarationId: declarationObjectId,
       membreId: membreObjectId,
       motif,
       description,
     });
-
     // 2. Récupérer les administrateurs actifs
     const administrateurs = await Utilisateur.find({
       role: "ADMIN",
       actif: true,
     }).select("_id");
 
-    // 3. Créer une notification pour chaque administrateur
+    // 3. Notifier les administrateurs
     if (administrateurs.length > 0) {
       const notifications = administrateurs.map((admin) => ({
         utilisateurId: admin._id,
@@ -171,8 +170,7 @@ async function creerSignalement({
       try {
         await Notification.insertMany(notifications);
       } catch (erreurNotification) {
-        // La création du signalement ne doit pas échouer
-        // si le service de notification rencontre un problème.
+        // Ne pas annuler le signalement si la notification échoue
         console.error(
           "Erreur lors de la création des notifications admin :",
           erreurNotification.message,
@@ -180,10 +178,8 @@ async function creerSignalement({
       }
     }
 
-    // 4. Retourner le signalement créé
     return nouveauSignalement;
   } catch (erreur) {
-    // Protection supplémentaire si un index unique existe.
     if (erreur.code === 11000) {
       throw new AppError(
         409,

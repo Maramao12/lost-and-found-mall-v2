@@ -20,7 +20,6 @@ const MAX_PROPOSITIONS = 3; // Top 3 maximum
 async function executerMatchingPourDeclaration(declarationId) {
   const declarationSource = await Declaration.findById(declarationId);
 
-  // Une déclaration masquée ne doit jamais participer au matching.
   if (
     !declarationSource ||
     declarationSource.statut !== "PUBLIEE" ||
@@ -34,8 +33,8 @@ async function executerMatchingPourDeclaration(declarationId) {
   const candidates = await Declaration.find({
     type: typeOppose,
     statut: "PUBLIEE",
-    auteurId: { $ne: declarationSource.auteurId },
     "moderation.estMasquee": { $ne: true },
+    auteurId: { $ne: declarationSource.auteurId },
   });
 
   const resultatsValides = [];
@@ -153,7 +152,9 @@ async function getCorrespondancesParDeclaration(req, res, next) {
   try {
     const { declarationId } = req.params;
 
-    const declaration = await Declaration.findById(declarationId);
+    const declaration = await Declaration.findById(declarationId).select(
+      "auteurId moderation.estMasquee",
+    );
 
     if (!declaration) {
       return res.status(404).json({
@@ -162,24 +163,32 @@ async function getCorrespondancesParDeclaration(req, res, next) {
       });
     }
 
-    // Une déclaration masquée ne doit pas exposer ses correspondances
-    // aux membres. L'administrateur conserve l'accès.
-    if (
-      declaration.moderation?.estMasquee === true &&
-      req.user.role !== "ADMIN"
-    ) {
+    const estAuteur = String(declaration.auteurId) === String(req.user._id);
+    const estAdmin = req.user.role === "ADMIN";
+
+    // Seul l'auteur ou un administrateur peut consulter les correspondances.
+    if (!estAuteur && !estAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: "Accès refusé aux correspondances de cette déclaration.",
+      });
+    }
+
+    // Une déclaration masquée n'est pas accessible aux membres.
+    if (declaration.moderation?.estMasquee === true && !estAdmin) {
       return res.status(404).json({
         success: false,
         message: "Déclaration introuvable.",
       });
     }
 
-    let correspondances = await Correspondance.find({
+    const correspondances = await Correspondance.find({
       $or: [
         { declarationPerdueId: declarationId },
         { declarationTrouveeId: declarationId },
       ],
     })
+      .select("-preuveProprietaire -questionVerification -reponseVerification")
       .populate(
         "declarationPerdueId",
         "titre description photoUrl statut moderation",
