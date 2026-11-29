@@ -60,6 +60,7 @@ const AppError = require("../utils/AppError");
 const Notification = require("../models/Notification");
 const {
   annulerCorrespondancesOuvertes,
+  mettreAJourApresChangementStatut,
 } = require("./correspondance.controller");
 
 // ---------------------------------------------------------------------
@@ -349,6 +350,7 @@ async function changeStatus(req, res) {
     );
   }
 
+  const ancien = declaration.statut;
   declaration.statut = nouveau;
   declaration.dateModification = new Date();
   await declaration.save();
@@ -376,7 +378,18 @@ async function changeStatus(req, res) {
     }
   }
 
-  // TODO (binôme 3) : mise à jour des correspondances liées.
+  // Mise à jour des correspondances liées
+  // (objet récupéré, remise terminée ou remise annulée)
+  try {
+    await mettreAJourApresChangementStatut({
+      declaration: declaration,
+      ancienStatut: ancien,
+      nouveauStatut: nouveau,
+    });
+  } catch (e) {
+    console.error("Correspondances non mises à jour :", e.message);
+  }
+
   res.json({ success: true, data: { declaration: declaration } });
 }
 
