@@ -3233,6 +3233,125 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "7 - Notifications",
+      "item": [
+        {
+          "name": "1. Admin change le statut de la déclaration de Sarra",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"statut\": \"EN_COURS\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/declarations/{{declarationIdSarra}}/statut",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "declarations",
+                "{{declarationIdSarra}}",
+                "statut"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2. Sarra consulte ses notifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });\r\nvar j = pm.response.json();\r\npm.test(\"Pagination et compteur présents\", function () {\r\n  pm.expect(j.pagination).to.have.property(\"total\");\r\n  pm.expect(j).to.have.property(\"nonLues\");\r\n});\r\npm.test(\"Notification de changement de statut reçue\", function () {\r\n  pm.expect(j.data.some(function (n) { return n.type === \"STATUT_MODIFIE\"; })).to.eql(true);\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSarra}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3. Amine consulte ses notifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });\r\nvar j = pm.response.json();\r\npm.test(\"Pas de notification pour son propre changement de statut\", function () {\r\n  pm.expect(j.data.some(function (n) {\r\n    return n.message.indexOf(\"modifié par l'administration\") !== -1;\r\n  })).to.eql(false);\r\n});\r\npm.test(\"Notification de suppression avec le motif\", function () {\r\n  pm.expect(j.data.some(function (n) {\r\n    return n.type === \"STATUT_MODIFIE\" && n.message.indexOf(\"Contenu inapproprié signalé\") !== -1;\r\n  })).to.eql(true);\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAmine}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
     }
   ],
   "event": [
