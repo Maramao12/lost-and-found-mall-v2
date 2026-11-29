@@ -340,6 +340,7 @@ lf.createCollection("notifications", {
             "STATUT_MODIFIE",
             "SIGNALEMENT_TRAITE",
             "OBJET_RESTITUE",
+            "NOUVEAU_SIGNALEMENT",
           ],
         }, // TypeNotification
         dateCreation: { bsonType: "date" },
