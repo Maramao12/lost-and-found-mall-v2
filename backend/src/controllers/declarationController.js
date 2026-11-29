@@ -13,11 +13,16 @@
                     anti-fraude, validée avec l'enseignant : personne ne
                     peut lire la déclaration d'un autre pour la revendiquer).
                     Un ADMIN consulte tout, y compris les déclarations
-                    masquées ou supprimées. Réponse 404 (et non 403) pour
-                    ne pas révéler l'existence d'une déclaration d'autrui.
-                    Seuls nom/prénom de l'auteur sont exposés (jamais
-                    email ni téléphone).
-   Modification   : AUTEUR SEULEMENT (l'admin modère par suppression).
+                    masquées ou supprimées. Seuls nom/prénom de l'auteur
+                    sont exposés (jamais email ni téléphone).
+   Déclaration    : pour ne pas révéler l'existence d'une déclaration
+   d'autrui         d'autrui, un membre reçoit 404 (et non 403) sur TOUTES
+                    les routes (consultation, modification, statut,
+                    suppression). Seul l'admin qui tente de modifier une
+                    déclaration reçoit 403 : il la voit, mais la
+                    modification est réservée à l'auteur.
+   Modification   : AUTEUR SEULEMENT (l'admin modère par suppression ou
+                    masquage).
                     - PUBLIEE   : titre, description, dateEvenement, photo,
                                   catégorie, zone
                     - EN_COURS  : description et photo seulement (une
@@ -25,6 +30,9 @@
                                   plus ce qui sert au matching : titre,
                                   date, catégorie, zone)
                     - RESTITUEE / SUPPRIMEE : plus modifiable
+                    - MASQUÉE par l'administration : plus modifiable par
+                      l'auteur (409), pour qu'il ne contourne pas la
+                      modération en retouchant le contenu.
                     Le type (PERDU/TROUVE) n'est jamais modifiable.
    Suppression    : auteur ou admin, LOGIQUE (statut SUPPRIMEE).
                     Refusée si EN_COURS (remise en cours) ou RESTITUEE
@@ -34,6 +42,8 @@
    statut           PUBLIEE  -> EN_COURS | RESTITUEE
                     EN_COURS -> PUBLIEE  | RESTITUEE
                     RESTITUEE et SUPPRIMEE sont des états finaux.
+                    Sur une déclaration masquée, seul l'admin peut changer
+                    le statut.
    Notifications  : l'auteur est notifié quand un ADMIN change le statut
                     de sa déclaration ou la supprime (avec le motif).
                     Jamais de notification pour sa propre action. Une
@@ -84,10 +94,20 @@ function estAdmin(utilisateur) {
   return utilisateur.role === "ADMIN";
 }
 
+// Déclaration masquée par l'administration (champ ajouté par le binôme 4)
+function estMasquee(declaration) {
+  return !!(
+    declaration.moderation && declaration.moderation.estMasquee === true
+  );
+}
+
+function introuvable() {
+  return new AppError(404, "DECLARATION_NOT_FOUND", "Déclaration introuvable");
+}
+
 async function chargerDeclaration(id) {
   const declaration = await Declaration.findById(id);
-  if (!declaration)
-    throw new AppError(404, "DECLARATION_NOT_FOUND", "Déclaration introuvable");
+  if (!declaration) throw introuvable();
   return declaration;
 }
 
@@ -200,8 +220,7 @@ async function getOne(req, res) {
     .populate("zoneId", "nom emplacement")
     .populate("auteurId", "nom prenom"); // PAS d'email ni de téléphone
 
-  if (!declaration)
-    throw new AppError(404, "DECLARATION_NOT_FOUND", "Déclaration introuvable");
+  if (!declaration) throw introuvable();
 
   // Règle anti-fraude : un membre ne consulte QUE ses propres déclarations.
   // L'administrateur consulte tout (y compris masquées et supprimées).
@@ -209,7 +228,7 @@ async function getOne(req, res) {
   const auteurId = declaration.auteurId && declaration.auteurId._id;
   const proprietaire = String(auteurId) === String(req.user._id);
   if (!proprietaire && !estAdmin(req.user)) {
-    throw new AppError(404, "DECLARATION_NOT_FOUND", "Déclaration introuvable");
+    throw introuvable();
   }
 
   res.json({ success: true, data: { declaration: declaration } });
@@ -221,16 +240,30 @@ async function getOne(req, res) {
 async function update(req, res) {
   const declaration = await chargerDeclaration(req.params.id);
 
-  // Pour ne pas révéler l'existence d'une déclaration à un autre membre
-  // supprimée : on renvoie 404 ; sinon 403 si ce n'est pas la sienne.
+  // Une déclaration supprimée est introuvable pour tout le monde.
   if (declaration.statut === "SUPPRIMEE") {
-    throw new AppError(404, "DECLARATION_NOT_FOUND", "Déclaration introuvable");
+    throw introuvable();
   }
+
+  // Pas l'auteur : un membre reçoit 404 (on ne révèle pas l'existence),
+  // un admin reçoit 403 (il la voit, mais seul l'auteur peut la modifier).
   if (!estAuteur(declaration, req.user)) {
+    if (estAdmin(req.user)) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Seul l'auteur peut modifier cette déclaration",
+      );
+    }
+    throw introuvable();
+  }
+
+  // Masquée par l'administration : l'auteur ne peut plus la retoucher.
+  if (estMasquee(declaration)) {
     throw new AppError(
-      403,
-      "FORBIDDEN",
-      "Seul l'auteur peut modifier cette déclaration",
+      409,
+      "DECLARATION_HIDDEN",
+      "Déclaration masquée par l'administration : modification impossible",
     );
   }
 
@@ -281,13 +314,19 @@ async function changeStatus(req, res) {
   const declaration = await chargerDeclaration(req.params.id);
 
   if (declaration.statut === "SUPPRIMEE") {
-    throw new AppError(404, "DECLARATION_NOT_FOUND", "Déclaration introuvable");
+    throw introuvable();
   }
+  // Ni auteur ni admin : 404 (on ne révèle pas l'existence de la déclaration)
   if (!estAuteur(declaration, req.user) && !estAdmin(req.user)) {
+    throw introuvable();
+  }
+
+  // Masquée : seul l'admin peut encore agir sur le statut.
+  if (estMasquee(declaration) && !estAdmin(req.user)) {
     throw new AppError(
-      403,
-      "FORBIDDEN",
-      "Seul l'auteur ou un administrateur peut changer le statut",
+      409,
+      "DECLARATION_HIDDEN",
+      "Déclaration masquée par l'administration : changement de statut impossible",
     );
   }
 
@@ -349,16 +388,13 @@ async function remove(req, res) {
   const declaration = await chargerDeclaration(req.params.id);
 
   if (declaration.statut === "SUPPRIMEE") {
-    throw new AppError(404, "DECLARATION_NOT_FOUND", "Déclaration introuvable");
+    throw introuvable();
   }
 
   const auteur = estAuteur(declaration, req.user);
+  // Ni auteur ni admin : 404 (on ne révèle pas l'existence de la déclaration)
   if (!auteur && !estAdmin(req.user)) {
-    throw new AppError(
-      403,
-      "FORBIDDEN",
-      "Seul l'auteur ou un administrateur peut supprimer cette déclaration",
-    );
+    throw introuvable();
   }
 
   // Un admin qui supprime la déclaration d'un autre doit justifier (diagramme de séquence)
