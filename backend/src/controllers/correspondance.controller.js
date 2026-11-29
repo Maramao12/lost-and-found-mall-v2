@@ -13,8 +13,8 @@ const Notification = require("../models/Notification");
 // ---------------------------------------------------------------------
 function chargerCorrespondance(id) {
   return Correspondance.findById(id)
-    .populate("declarationPerdueId", "titre auteurId moderation")
-    .populate("declarationTrouveeId", "titre auteurId moderation");
+    .populate("declarationPerdueId", CHAMPS_DECLARATION + " moderation")
+    .populate("declarationTrouveeId", CHAMPS_DECLARATION + " moderation");
 }
 
 function estCloturee(corr) {
@@ -37,6 +37,72 @@ function estTrouveur(corr, user) {
 
 function estAdmin(user) {
   return user && user.role === "ADMIN";
+}
+
+// Vrai si l'utilisateur est le propriétaire OU la personne qui a trouvé
+function estParticipant(corr, user) {
+  return estProprietaire(corr, user) || estTrouveur(corr, user);
+}
+
+// ---------------------------------------------------------------------
+// RÈGLE ANTI-FRAUDE : un membre ne doit pas pouvoir lire la déclaration
+// de l'autre personne avant l'acceptation (sinon il pourrait recopier la
+// description ou la photo comme « preuve »).
+// Avant ACCEPTEE, l'autre déclaration ne montre que : type, catégorie, zone.
+// Le score reste visible (analyseId).
+// ---------------------------------------------------------------------
+const CHAMPS_DECLARATION =
+  "type titre description photoUrl statut dateEvenement auteurId categorieId zoneId";
+
+// Charge les 2 déclarations avec le nom de leur catégorie et de leur zone
+function populerDeclarations(requete) {
+  const sousPopulate = [
+    { path: "categorieId", select: "nom" },
+    { path: "zoneId", select: "nom" },
+  ];
+  return requete
+    .populate({
+      path: "declarationPerdueId",
+      select: CHAMPS_DECLARATION,
+      populate: sousPopulate,
+    })
+    .populate({
+      path: "declarationTrouveeId",
+      select: CHAMPS_DECLARATION,
+      populate: sousPopulate,
+    });
+}
+
+// Version complète ou réduite d'une déclaration
+function vueDeclaration(declaration, complete) {
+  if (!declaration) return null;
+  const obj = declaration.toObject ? declaration.toObject() : { ...declaration };
+  delete obj.moderation;
+  if (complete) return obj;
+  return {
+    _id: obj._id,
+    type: obj.type,
+    categorieId: obj.categorieId,
+    zoneId: obj.zoneId,
+  };
+}
+
+// Ce qu'un utilisateur a le droit de voir d'une correspondance :
+// - sa propre déclaration : en entier
+// - l'autre déclaration : en entier seulement si ACCEPTEE (ou si admin)
+function vueCorrespondancePourMembre(corr, user) {
+  const obj = corr.toObject();
+  const voirTout = estAdmin(user) || corr.statut === "ACCEPTEE";
+
+  obj.declarationPerdueId = vueDeclaration(
+    corr.declarationPerdueId,
+    voirTout || estProprietaire(corr, user),
+  );
+  obj.declarationTrouveeId = vueDeclaration(
+    corr.declarationTrouveeId,
+    voirTout || estTrouveur(corr, user),
+  );
+  return obj;
 }
 
 // Vrai si l'une des 2 déclarations a été masquée par l'administration
@@ -89,7 +155,7 @@ async function annulerCorrespondancesOuvertes({ declarationIds, exclureId, motif
     notifications.push({
       utilisateurId: autre.auteurId,
       titre: "Correspondance annulée",
-      message: `Une correspondance liée à votre déclaration "${autre.titre}" a été annulée. Motif : ${motif}`,
+      message: `Une correspondance liée à votre déclaration a été annulée. Motif : ${motif}`,
       type: "CORRESPONDANCE_REFUSEE",
     });
   }
@@ -195,30 +261,25 @@ async function mettreAJourApresChangementStatut({
 // 1. GET /api/correspondances/:id — Consulter une correspondance
 async function getCorrespondanceById(req, res, next) {
   try {
-    const corr = await Correspondance.findById(req.params.id)
-      .populate("declarationPerdueId")
-      .populate("declarationTrouveeId")
-      .populate("analyseId");
+    const corr = await populerDeclarations(
+      Correspondance.findById(req.params.id),
+    ).populate("analyseId");
 
-    if (!corr) {
+    // 404 aussi pour un membre non concerné : on ne révèle pas l'existence
+    if (
+      !corr ||
+      (!estProprietaire(corr, req.user) &&
+        !estTrouveur(corr, req.user) &&
+        !estAdmin(req.user))
+    ) {
       return res
         .status(404)
         .json({ success: false, message: "Correspondance introuvable." });
     }
-    if (
-      !estProprietaire(corr, req.user) &&
-      !estTrouveur(corr, req.user) &&
-      !estAdmin(req.user)
-    ) {
-      return res
-        .status(403)
-        .json({
-          success: false,
-          message: "Accès refusé à cette correspondance.",
-        });
-    }
 
-    return res.status(200).json({ success: true, data: corr });
+    return res
+      .status(200)
+      .json({ success: true, data: vueCorrespondancePourMembre(corr, req.user) });
   } catch (err) {
     next(err);
   }
@@ -231,6 +292,12 @@ async function envoyerPreuve(req, res, next) {
     const corr = await chargerCorrespondance(req.params.id);
 
     if (!corr) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Correspondance introuvable." });
+    }
+    if (!estParticipant(corr, req.user)) {
+      // 404 : on ne révèle pas l'existence à un membre non concerné
       return res
         .status(404)
         .json({ success: false, message: "Correspondance introuvable." });
@@ -266,8 +333,8 @@ async function envoyerPreuve(req, res, next) {
 
     await Notification.create({
       utilisateurId: corr.declarationTrouveeId.auteurId,
-      titre: "Preuve reçue pour l'objet trouvé",
-      message: `Un propriétaire a soumis une preuve pour "${corr.declarationTrouveeId.titre}" : ${preuveProprietaire}`,
+      titre: "Preuve reçue",
+      message: `Une preuve a été envoyée pour une correspondance liée à votre déclaration : ${preuveProprietaire}`,
       type: "STATUT_MODIFIE",
     });
 
@@ -276,7 +343,7 @@ async function envoyerPreuve(req, res, next) {
       .json({
         success: true,
         message: "Preuve envoyée avec succès.",
-        data: corr,
+        data: vueCorrespondancePourMembre(corr, req.user),
       });
   } catch (err) {
     next(err);
@@ -290,6 +357,12 @@ async function demanderVerification(req, res, next) {
     const corr = await chargerCorrespondance(req.params.id);
 
     if (!corr) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Correspondance introuvable." });
+    }
+    if (!estParticipant(corr, req.user)) {
+      // 404 : on ne révèle pas l'existence à un membre non concerné
       return res
         .status(404)
         .json({ success: false, message: "Correspondance introuvable." });
@@ -335,7 +408,7 @@ async function demanderVerification(req, res, next) {
     await Notification.create({
       utilisateurId: corr.declarationPerdueId.auteurId,
       titre: "Vérification demandée",
-      message: `Question pour "${corr.declarationPerdueId.titre}" : ${questionVerification}`,
+      message: `Une question vous a été posée pour une correspondance liée à votre déclaration : ${questionVerification}`,
       type: "STATUT_MODIFIE",
     });
 
@@ -344,7 +417,7 @@ async function demanderVerification(req, res, next) {
       .json({
         success: true,
         message: "Question envoyée au propriétaire.",
-        data: corr,
+        data: vueCorrespondancePourMembre(corr, req.user),
       });
   } catch (err) {
     next(err);
@@ -358,6 +431,12 @@ async function repondreVerification(req, res, next) {
     const corr = await chargerCorrespondance(req.params.id);
 
     if (!corr) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Correspondance introuvable." });
+    }
+    if (!estParticipant(corr, req.user)) {
+      // 404 : on ne révèle pas l'existence à un membre non concerné
       return res
         .status(404)
         .json({ success: false, message: "Correspondance introuvable." });
@@ -401,13 +480,13 @@ async function repondreVerification(req, res, next) {
     await Notification.create({
       utilisateurId: corr.declarationTrouveeId.auteurId,
       titre: "Réponse reçue",
-      message: `Réponse du propriétaire pour "${corr.declarationTrouveeId.titre}" : ${reponseVerification}`,
+      message: `Le propriétaire a répondu pour une correspondance liée à votre déclaration : ${reponseVerification}`,
       type: "STATUT_MODIFIE",
     });
 
     return res
       .status(200)
-      .json({ success: true, message: "Réponse envoyée.", data: corr });
+      .json({ success: true, message: "Réponse envoyée.", data: vueCorrespondancePourMembre(corr, req.user) });
   } catch (err) {
     next(err);
   }
@@ -421,6 +500,12 @@ async function refuserCorrespondance(req, res, next) {
     const corr = await chargerCorrespondance(req.params.id);
 
     if (!corr) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Correspondance introuvable." });
+    }
+    if (!estParticipant(corr, req.user)) {
+      // 404 : on ne révèle pas l'existence à un membre non concerné
       return res
         .status(404)
         .json({ success: false, message: "Correspondance introuvable." });
@@ -451,14 +536,14 @@ async function refuserCorrespondance(req, res, next) {
       utilisateurId: corr.declarationPerdueId.auteurId,
       titre: "Correspondance refusée",
       message:
-        `La correspondance pour "${corr.declarationPerdueId.titre}" a été refusée.` +
+        "Une correspondance liée à votre déclaration a été refusée." +
         (motifRefus ? ` Motif : ${motifRefus}` : ""),
       type: "CORRESPONDANCE_REFUSEE",
     });
 
     return res
       .status(200)
-      .json({ success: true, message: "Correspondance refusée.", data: corr });
+      .json({ success: true, message: "Correspondance refusée.", data: vueCorrespondancePourMembre(corr, req.user) });
   } catch (err) {
     next(err);
   }
@@ -470,6 +555,12 @@ async function accepterCorrespondance(req, res, next) {
     const corr = await chargerCorrespondance(req.params.id);
 
     if (!corr) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Correspondance introuvable." });
+    }
+    if (!estParticipant(corr, req.user)) {
+      // 404 : on ne révèle pas l'existence à un membre non concerné
       return res
         .status(404)
         .json({ success: false, message: "Correspondance introuvable." });
@@ -562,7 +653,7 @@ async function accepterCorrespondance(req, res, next) {
       message: "Correspondance acceptée. L'objet est en cours de remise.",
       telephoneContact,
       demandesAnnulees,
-      data: corr,
+      data: vueCorrespondancePourMembre(corr, req.user),
     });
   } catch (err) {
     next(err);
@@ -586,7 +677,10 @@ async function confirmerRestitution(req, res, next) {
       !estTrouveur(corr, req.user) &&
       !estAdmin(req.user)
     ) {
-      return res.status(403).json({ success: false, message: "Accès refusé." });
+      // 404 : on ne révèle pas l'existence à un membre non concerné
+      return res
+        .status(404)
+        .json({ success: false, message: "Correspondance introuvable." });
     }
     if (corr.statut !== "ACCEPTEE") {
       return res
@@ -643,7 +737,7 @@ async function confirmerRestitution(req, res, next) {
 
     return res
       .status(200)
-      .json({ success: true, message: "Restitution confirmée.", data: corr });
+      .json({ success: true, message: "Restitution confirmée.", data: vueCorrespondancePourMembre(corr, req.user) });
   } catch (err) {
     next(err);
   }
@@ -659,4 +753,6 @@ module.exports = {
   confirmerRestitution,
   annulerCorrespondancesOuvertes,
   mettreAJourApresChangementStatut,
+  populerDeclarations,
+  vueCorrespondancePourMembre,
 };

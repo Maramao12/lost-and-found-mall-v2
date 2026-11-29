@@ -5,6 +5,7 @@
    - Filtre les scores >= 0.50 et garde le Top 3
    - Enregistre dans analyses_matching et correspondances
    - Envoie automatiquement les notifications aux 2 membres concernés
+     (messages neutres : jamais le titre de l'autre déclaration)
    ===================================================================== */
 
 const Declaration = require("../models/Declaration");
@@ -12,6 +13,10 @@ const AnalyseMatching = require("../models/AnalyseMatching");
 const Correspondance = require("../models/Correspondance");
 const Notification = require("../models/Notification");
 const { analyserPaireDeclarations } = require("../services/aiMatching.service");
+const {
+  populerDeclarations,
+  vueCorrespondancePourMembre,
+} = require("./correspondance.controller");
 
 const SEUIL_MINIMUM = 0.5; // Score minimum de 50 %
 const MAX_PROPOSITIONS = 3; // Top 3 maximum
@@ -20,7 +25,8 @@ const MAX_PROPOSITIONS = 3; // Top 3 maximum
 async function executerMatchingPourDeclaration(declarationId) {
   const declarationSource = await Declaration.findById(declarationId);
 
-    // Seules les déclarations PUBLIEES et NON MASQUÉES participent au matching
+  // Seules les déclarations PUBLIEES et NON MASQUÉES par l'administration
+  // participent au matching
   if (
     !declarationSource ||
     declarationSource.statut !== "PUBLIEE" ||
@@ -102,13 +108,13 @@ async function executerMatchingPourDeclaration(declarationId) {
         {
           utilisateurId: item.decPerdue.auteurId,
           titre: "Nouvelle correspondance détectée !",
-          message: `Un objet trouvé ("${item.decTrouvee.titre}") correspond à ${pourcentage}% à votre déclaration "${item.decPerdue.titre}".`,
+          message: `Un objet trouvé correspond à ${pourcentage}% à votre déclaration "${item.decPerdue.titre}".`,
           type: "NOUVELLE_CORRESPONDANCE",
         },
         {
           utilisateurId: item.decTrouvee.auteurId,
           titre: "Correspondance trouvée pour votre annonce !",
-          message: `Votre objet trouvé ("${item.decTrouvee.titre}") correspond à ${pourcentage}% à l'objet perdu "${item.decPerdue.titre}".`,
+          message: `Votre déclaration "${item.decTrouvee.titre}" correspond à ${pourcentage}% à un objet perdu.`,
           type: "NOUVELLE_CORRESPONDANCE",
         },
       ]);
@@ -148,7 +154,9 @@ async function lancerMatchingPourDeclaration(req, res, next) {
 }
 
 // GET /api/correspondances/declaration/:declarationId
-// Sécurité : réservée à l'auteur de la déclaration et à l'admin,
+// Sécurité : réservée à l'auteur de la déclaration et à l'admin (404 sinon).
+// Règle anti-fraude : avant l'acceptation, l'autre déclaration ne montre
+// que son type, sa catégorie et sa zone (plus le score).
 async function getCorrespondancesParDeclaration(req, res, next) {
   try {
     const { declarationId } = req.params;
@@ -164,28 +172,28 @@ async function getCorrespondancesParDeclaration(req, res, next) {
     const estAuteur = String(declaration.auteurId) === String(req.user._id);
     const estAdmin = req.user.role === "ADMIN";
     if (!estAuteur && !estAdmin) {
-      return res.status(403).json({
+      // 404 : on ne révèle pas l'existence de la déclaration d'un autre membre
+      return res.status(404).json({
         success: false,
-        message: "Accès refusé aux correspondances de cette déclaration.",
+        message: "Déclaration introuvable.",
       });
     }
 
-    const correspondances = await Correspondance.find({
-      $or: [
-        { declarationPerdueId: declarationId },
-        { declarationTrouveeId: declarationId },
-      ],
-    })
-      .select("-preuveProprietaire -questionVerification -reponseVerification")
-      .populate("declarationPerdueId", "titre description photoUrl statut")
-      .populate("declarationTrouveeId", "titre description photoUrl statut")
+    const correspondances = await populerDeclarations(
+      Correspondance.find({
+        $or: [
+          { declarationPerdueId: declarationId },
+          { declarationTrouveeId: declarationId },
+        ],
+      }).select("-preuveProprietaire -questionVerification -reponseVerification"),
+    )
       .populate("analyseId")
       .sort({ scoreGlobal: -1 });
 
     return res.json({
       success: true,
       count: correspondances.length,
-      data: correspondances,
+      data: correspondances.map((c) => vueCorrespondancePourMembre(c, req.user)),
     });
   } catch (err) {
     next(err);
