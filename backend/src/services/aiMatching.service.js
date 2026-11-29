@@ -1,9 +1,9 @@
 /* =====================================================================
    src/services/aiMatching.service.js
    Service IA 100 % Node.js (Sécurisé & Multi-critères) :
-   - NLP (texte français) : Xenova/paraphrase-multilingual-MiniLM-L12-v2
-   - Computer Vision (images) : Xenova/clip-vit-base-patch32
-   - Sécurité : Anti-SSRF sur les URLs d'images, timeout réseau,
+- NLP (texte français) : Xenova/paraphrase-multilingual-MiniLM-L12-v2
+- Computer Vision (images) : Xenova/clip-vit-base-patch32
+- Sécurité : Anti-SSRF sur les URLs d'images, timeout réseau,
      cohérence chronologique (perdu avant trouvé) et pondération dynamique
    ===================================================================== */
 
@@ -59,15 +59,19 @@ function estUrlImageSecurisee(url) {
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return false;
     }
-    const host = parsed.hostname.toLowerCase();
-    // Bloquer localhost et les plages réseau privées/internes
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    // Bloquer localhost et les plages réseau privées/internes (IPv4 & IPv6)
     if (
       host === "localhost" ||
+      host === "0.0.0.0" ||
       host === "127.0.0.1" ||
       host === "::1" ||
+      host.startsWith("127.") ||
       host.startsWith("10.") ||
       host.startsWith("192.168.") ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+      host.startsWith("169.254.") ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+      (host.includes(":") && /^(fc|fd|fe80)/.test(host))
     ) {
       return false;
     }
@@ -169,8 +173,12 @@ function calculerScoreLieu(dec1, dec2) {
 
 // 5. Score Date avec cohérence chronologique (objet trouvé après avoir été perdu)
 function calculerScoreDate(decPerdue, decTrouvee) {
-  const datePerdue = new Date(decPerdue.dateCreation);
-  const dateTrouvee = new Date(decTrouvee.dateCreation);
+  const datePerdue = new Date(
+    decPerdue.dateEvenement || decPerdue.dateCreation,
+  );
+  const dateTrouvee = new Date(
+    decTrouvee.dateEvenement || decTrouvee.dateCreation,
+  );
 
   if (
     Number.isNaN(datePerdue.getTime()) ||
