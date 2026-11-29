@@ -100,6 +100,98 @@ async function annulerCorrespondancesOuvertes({ declarationIds, exclureId, motif
   return aAnnuler.length;
 }
 
+// ---------------------------------------------------------------------
+// Met à jour les correspondances quand l'auteur (ou l'admin) change le
+// statut d'une déclaration avec PATCH /api/declarations/:id/statut
+//  - RESTITUEE (objet récupéré) : les correspondances ouvertes sont
+//    annulées ; si une remise était en cours, l'autre déclaration
+//    passe aussi RESTITUEE
+//  - EN_COURS -> PUBLIEE (remise annulée) : la correspondance acceptée
+//    devient REFUSEE et l'autre déclaration redevient PUBLIEE
+// ---------------------------------------------------------------------
+async function mettreAJourApresChangementStatut({
+  declaration,
+  ancienStatut,
+  nouveauStatut,
+}) {
+  const maintenant = new Date();
+
+  // 1. Objet récupéré : plus aucune correspondance ouverte n'a de sens
+  if (nouveauStatut === "RESTITUEE") {
+    await annulerCorrespondancesOuvertes({
+      declarationIds: [declaration._id],
+      motif: "Objet déjà récupéré.",
+    });
+  }
+
+  // 2. Les cas suivants ne concernent qu'une remise en cours
+  if (ancienStatut !== "EN_COURS") return;
+
+  const acceptee = await Correspondance.findOne({
+    statut: "ACCEPTEE",
+    $or: [
+      { declarationPerdueId: declaration._id },
+      { declarationTrouveeId: declaration._id },
+    ],
+  })
+    .populate("declarationPerdueId", "titre auteurId statut")
+    .populate("declarationTrouveeId", "titre auteurId statut");
+
+  if (!acceptee) return;
+
+  // L'autre déclaration de la correspondance acceptée
+  const autre =
+    String(acceptee.declarationPerdueId?._id) === String(declaration._id)
+      ? acceptee.declarationTrouveeId
+      : acceptee.declarationPerdueId;
+  if (!autre) return;
+
+  // 3. Remise terminée : l'autre déclaration passe aussi RESTITUEE
+  if (nouveauStatut === "RESTITUEE" && autre.statut === "EN_COURS") {
+    await Declaration.updateOne(
+      { _id: autre._id },
+      { $set: { statut: "RESTITUEE", dateModification: maintenant } },
+    );
+    await Notification.create({
+      utilisateurId: autre.auteurId,
+      titre: "Objet restitué",
+      message: `La remise de l'objet "${autre.titre}" a été confirmée.`,
+      type: "OBJET_RESTITUE",
+    });
+  }
+
+  // 4. Remise annulée : la correspondance est refusée et l'autre
+  //    déclaration redevient PUBLIEE (elle peut de nouveau être matchée)
+  if (nouveauStatut === "PUBLIEE") {
+    acceptee.statut = "REFUSEE";
+    acceptee.motifRefus = "Remise annulée.";
+    acceptee.dateMiseAJour = maintenant;
+    await acceptee.save();
+
+    if (autre.statut === "EN_COURS") {
+      await Declaration.updateOne(
+        { _id: autre._id },
+        { $set: { statut: "PUBLIEE", dateModification: maintenant } },
+      );
+
+      // updateOne ne déclenche pas le matching automatique : on le relance
+      const {
+        executerMatchingPourDeclaration,
+      } = require("./matching.controller");
+      executerMatchingPourDeclaration(autre._id).catch((err) => {
+        console.error("[IA Matching] Erreur :", err.message);
+      });
+    }
+
+    await Notification.create({
+      utilisateurId: autre.auteurId,
+      titre: "Remise annulée",
+      message: `La remise prévue pour "${autre.titre}" a été annulée. Votre déclaration est de nouveau publiée.`,
+      type: "CORRESPONDANCE_REFUSEE",
+    });
+  }
+}
+
 // 1. GET /api/correspondances/:id — Consulter une correspondance
 async function getCorrespondanceById(req, res, next) {
   try {
@@ -566,4 +658,5 @@ module.exports = {
   refuserCorrespondance,
   confirmerRestitution,
   annulerCorrespondancesOuvertes,
+  mettreAJourApresChangementStatut,
 };
