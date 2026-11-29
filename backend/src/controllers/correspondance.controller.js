@@ -13,8 +13,8 @@ const Notification = require("../models/Notification");
 // ---------------------------------------------------------------------
 function chargerCorrespondance(id) {
   return Correspondance.findById(id)
-    .populate("declarationPerdueId", "titre auteurId")
-    .populate("declarationTrouveeId", "titre auteurId");
+    .populate("declarationPerdueId", "titre auteurId moderation")
+    .populate("declarationTrouveeId", "titre auteurId moderation");
 }
 
 function estCloturee(corr) {
@@ -37,6 +37,14 @@ function estTrouveur(corr, user) {
 
 function estAdmin(user) {
   return user && user.role === "ADMIN";
+}
+
+// Vrai si l'une des 2 déclarations a été masquée par l'administration
+function declarationMasquee(corr) {
+  return (
+    corr.declarationPerdueId?.moderation?.estMasquee === true ||
+    corr.declarationTrouveeId?.moderation?.estMasquee === true
+  );
 }
 
 // ---------------------------------------------------------------------
@@ -151,6 +159,13 @@ async function envoyerPreuve(req, res, next) {
           message: "Cette correspondance est déjà clôturée.",
         });
     }
+    if (declarationMasquee(corr)) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Action impossible : une des déclarations a été masquée par l'administration.",
+      });
+    }
 
     corr.preuveProprietaire = preuveProprietaire;
     corr.statut = "A_VERIFIER";
@@ -202,6 +217,13 @@ async function demanderVerification(req, res, next) {
           success: false,
           message: "Cette correspondance est déjà clôturée.",
         });
+    }
+    if (declarationMasquee(corr)) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Action impossible : une des déclarations a été masquée par l'administration.",
+      });
     }
     if (!corr.preuveProprietaire) {
       return res
@@ -264,6 +286,13 @@ async function repondreVerification(req, res, next) {
           message: "Cette correspondance est déjà clôturée.",
         });
     }
+    if (declarationMasquee(corr)) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Action impossible : une des déclarations a été masquée par l'administration.",
+      });
+    }
     if (!corr.questionVerification) {
       return res
         .status(400)
@@ -293,6 +322,7 @@ async function repondreVerification(req, res, next) {
 }
 
 // 5. PATCH /api/correspondances/:id/refuser — Celui qui a trouvé refuse
+//    (toujours autorisé, même si une déclaration est masquée)
 async function refuserCorrespondance(req, res, next) {
   try {
     const { motifRefus } = req.body;
@@ -367,6 +397,13 @@ async function accepterCorrespondance(req, res, next) {
           success: false,
           message: "Cette correspondance est déjà clôturée.",
         });
+    }
+    if (declarationMasquee(corr)) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Action impossible : une des déclarations a été masquée par l'administration.",
+      });
     }
     if (!corr.preuveProprietaire) {
       return res
