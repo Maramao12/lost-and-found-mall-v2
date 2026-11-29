@@ -161,6 +161,17 @@ lf.createCollection("declarations", {
         photoUrl: { bsonType: "string" }, // optionnel
         statut: { enum: ["PUBLIEE", "EN_COURS", "RESTITUEE", "SUPPRIMEE"] }, // StatutDeclaration
         dateModification: { bsonType: "date" },
+        // Modération administrative (binôme 4)
+        moderation: {
+          bsonType: "object",
+          properties: {
+            estMasquee: { bsonType: "bool" },
+            adminId: { bsonType: ["objectId", "null"] },
+            motif: { bsonType: ["string", "null"] },
+            dateAction: { bsonType: ["date", "null"] },
+          },
+        },
+
         auteurId: { bsonType: "objectId" },
         categorieId: { bsonType: "objectId" },
         zoneId: { bsonType: "objectId" },
