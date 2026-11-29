@@ -8,6 +8,197 @@
   },
   "item": [
     {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "Récupérer les notifications",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_0e6s}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3000/api/notifications",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "3000",
+              "path": [
+                "api",
+                "notifications"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Marquer une notification comme lue",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_0e6s}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3000/api/notifications/6b02e02ba89f4570e393f820/read",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "3000",
+              "path": [
+                "api",
+                "notifications",
+                "6b02e02ba89f4570e393f820",
+                "read"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Membre- Marquer toutes les notifications comme lues",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_0e6s}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3000/api/notifications/read-all",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "3000",
+              "path": [
+                "api",
+                "notifications",
+                "read-all"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Consulter les notifications en tant qu'administrateur",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_0hoc}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3000/api/notifications",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "3000",
+              "path": [
+                "api",
+                "notifications"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Administrateur-Marquer toutes les notifications comme lues",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_0uuc}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3000/api/notifications/read-all",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "3000",
+              "path": [
+                "api",
+                "notifications",
+                "read-all"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Administateur-Marquer cette notification comme lue",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_0hoc}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3000/api/notifications/6b0bfbf6c2183d0b503653c6/read",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "3000",
+              "path": [
+                "api",
+                "notifications",
+                "6b0bfbf6c2183d0b503653c6",
+                "read"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Backend fonctionne",
       "request": {
         "method": "GET",
@@ -105,7 +296,7 @@
           "bearer": [
             {
               "key": "token",
-              "value": "{{json_web_token_0kos}}",
+              "value": "{{json_web_token_0ozb}}",
               "type": "string"
             }
           ]
@@ -173,13 +364,22 @@
           "bearer": [
             {
               "key": "token",
-              "value": "{{json_web_token_0kos}}",
+              "value": "{{json_web_token_0ozb}}",
               "type": "string"
             }
           ]
         },
         "method": "GET",
         "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
         "url": {
           "raw": "http://localhost:3000/api/admin/reports?motif=FAUSSE_DECLARATION",
           "protocol": "http",
@@ -288,7 +488,7 @@
           "bearer": [
             {
               "key": "token",
-              "value": "{{json_web_token_0kos}}",
+              "value": "{{json_web_token_0ozb}}",
               "type": "string"
             }
           ]
@@ -337,7 +537,7 @@
           "bearer": [
             {
               "key": "token",
-              "value": "{{json_web_token_0kos}}",
+              "value": "{{json_web_token_0ozb}}",
               "type": "string"
             }
           ]
@@ -345,7 +545,7 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "http://localhost:3000/api/admin/reports/6afc44ccb1ca68d4b6d6cb71",
+          "raw": "http://localhost:3000/api/admin/reports/6b0b350430513131f10a2274",
           "protocol": "http",
           "host": [
             "localhost"
@@ -355,7 +555,7 @@
             "api",
             "admin",
             "reports",
-            "6afc44ccb1ca68d4b6d6cb71"
+            "6b0b350430513131f10a2274"
           ]
         }
       },
@@ -397,48 +597,6 @@
             "admin",
             "reports",
             "6b021aa763584ffc7c6c748a",
-            "resolve"
-          ]
-        }
-      },
-      "response": []
-    },
-    {
-      "name": "signalement justifié, déclaration masquée",
-      "request": {
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "{{json_web_token_0kos}}",
-              "type": "string"
-            }
-          ]
-        },
-        "method": "PATCH",
-        "header": [],
-        "body": {
-          "mode": "raw",
-          "raw": "{\r\n  \"decision\": \"JUSTIFIE_MASQUER\",\r\n  \"commentaireAdmin\": \"Le contenu ne respecte pas les règles du centre commercial.\"\r\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "http://localhost:3000/api/admin/reports/6b02cfdea89f4570e393f7cc/resolve",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "3000",
-          "path": [
-            "api",
-            "admin",
-            "reports",
-            "6b02cfdea89f4570e393f7cc",
             "resolve"
           ]
         }
@@ -495,7 +653,7 @@
           "bearer": [
             {
               "key": "token",
-              "value": "{{json_web_token_1af0}}",
+              "value": "{{json_web_token_0ozb}}",
               "type": "string"
             }
           ]
@@ -512,7 +670,7 @@
           }
         },
         "url": {
-          "raw": "http://localhost:3000/api/admin/reports/6b02cf71a89f4570e393f7c6/resolve",
+          "raw": "http://localhost:3000/api/admin/reports/6b0b350430513131f10a2274/resolve",
           "protocol": "http",
           "host": [
             "localhost"
@@ -522,7 +680,7 @@
             "api",
             "admin",
             "reports",
-            "6b02cf71a89f4570e393f7c6",
+            "6b0b350430513131f10a2274",
             "resolve"
           ]
         }
@@ -599,7 +757,7 @@
           "bearer": [
             {
               "key": "token",
-              "value": "{{json_web_token_0q40}}",
+              "value": "{{json_web_token_00u4}}",
               "type": "string"
             }
           ]
@@ -608,7 +766,7 @@
         "header": [],
         "body": {
           "mode": "raw",
-          "raw": "{\r\n  \"declarationId\": \"6b02d083a89f4570e393f7d6\",\r\n  \"motif\": \"CONTENU_INAPPROPRIE\",\r\n  \"description\": \"Cette déclaration mérite une vérification par l'administration.\"\r\n}",
+          "raw": "{\n  \"declarationId\": \"6b0b644ecba8f9c4174604f4\",\n  \"motif\": \"CONTENU_INAPPROPRIE\",\n  \"description\": \"6 eme Test de notification pour la moderation\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -638,7 +796,7 @@
           "bearer": [
             {
               "key": "token",
-              "value": "{{json_web_token_115x}}",
+              "value": "{{json_web_token_0j4i}}",
               "type": "string"
             }
           ]
@@ -647,7 +805,7 @@
         "header": [],
         "body": {
           "mode": "raw",
-          "raw": "{\r\n  \"type\": \"TROUVE\",\r\n  \"titre\": \"pochette trouvé\",\r\n  \"description\": \"pochette marron retrouvé dans le parking.\",\r\n  \"dateEvenement\": \"2026-11-20\",\r\n  \"photoUrl\": \"https://exemple.tn/photos/sac.jpg\",\r\n  \"categorieId\": \"6afc44ccb1ca68d4b6d6cb63\",\r\n  \"zoneId\": \"6afc44ccb1ca68d4b6d6cb68\"\r\n}",
+          "raw": "{\r\n  \"type\": \"PERDU\",\r\n  \"titre\": \"sac  sport addidas vert  trouvé\",\r\n  \"description\": \"sac  sport addidas vert retrouvé dans le parking.\",\r\n  \"dateEvenement\": \"2026-11-18\",\r\n  \"photoUrl\": \"https://exemple.tn/photos/Sacpclenovo.jpg\",\r\n  \"categorieId\": \"6afc44ccb1ca68d4b6d6cb63\",\r\n  \"zoneId\": \"6afc44ccb1ca68d4b6d6cb68\"\r\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -708,7 +866,7 @@
           "bearer": [
             {
               "key": "token",
-              "value": "{{json_web_token_0kos}}",
+              "value": "{{json_web_token_0ozb}}",
               "type": "string"
             }
           ]
@@ -716,7 +874,7 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "http://localhost:3000/api/declarations/6b02155363584ffc7c6c7465",
+          "raw": "http://localhost:3000/api/declarations/6b0b350430513131f10a2274",
           "protocol": "http",
           "host": [
             "localhost"
@@ -725,7 +883,7 @@
           "path": [
             "api",
             "declarations",
-            "6b02155363584ffc7c6c7465"
+            "6b0b350430513131f10a2274"
           ]
         }
       },
@@ -1050,10 +1208,67 @@
     {
       "name": "Vérifier réactivation de Membre",
       "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{json_web_token_0hw9}}",
+              "type": "string"
+            }
+          ]
+        },
         "method": "GET",
         "header": [],
         "url": {
-          "raw": ""
+          "raw": "http://localhost:3000/api/admin/users?actif=true",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "3000",
+          "path": [
+            "api",
+            "admin",
+            "users"
+          ],
+          "query": [
+            {
+              "key": "actif",
+              "value": "true"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "New Request",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{json_web_token_0nqd}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/api/declarations/6b0218c763584ffc7c6c747a",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "3000",
+          "path": [
+            "api",
+            "declarations",
+            "6b0218c763584ffc7c6c747a"
+          ]
         }
       },
       "response": []
@@ -1090,6 +1305,38 @@
     },
     {
       "key": "json_web_token_11gq",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0uuc",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_04et",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0j4i",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0e6s",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0hoc",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_00u4",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0ozb",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0nqd",
       "secret": true
     }
   ]
