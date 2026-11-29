@@ -307,20 +307,25 @@ async function changeStatus(req, res) {
 
   // Notification : seulement si c'est un admin (jamais l'auteur de l'action)
   if (!estAuteur(declaration, req.user)) {
-    await Notification.create({
-      utilisateurId: declaration.auteurId,
-      titre:
-        nouveau === "RESTITUEE"
-          ? "Objet restitué"
-          : "Statut de votre déclaration modifié",
-      message:
-        'Le statut de votre déclaration "' +
-        declaration.titre +
-        '" est passé à ' +
-        nouveau +
-        " (modifié par l'administration).",
-      type: nouveau === "RESTITUEE" ? "OBJET_RESTITUE" : "STATUT_MODIFIE",
-    });
+    try {
+      await Notification.create({
+        utilisateurId: declaration.auteurId,
+        titre:
+          nouveau === "RESTITUEE"
+            ? "Objet restitué"
+            : "Statut de votre déclaration modifié",
+        message:
+          'Le statut de votre déclaration "' +
+          declaration.titre +
+          '" est passé à ' +
+          nouveau +
+          " (modifié par l'administration).",
+        type: nouveau === "RESTITUEE" ? "OBJET_RESTITUE" : "STATUT_MODIFIE",
+      });
+    } catch (e) {
+      // Une notification ratée ne doit pas faire échouer l'action principale
+      console.error("Notification non créée :", e.message);
+    }
   }
 
   // TODO (binôme 3) : mise à jour des correspondances liées.
@@ -377,16 +382,21 @@ async function remove(req, res) {
 
   // Notification : seulement si c'est un admin qui supprime
   if (!auteur) {
-    await Notification.create({
-      utilisateurId: declaration.auteurId,
-      titre: "Déclaration supprimée par l'administration",
-      message:
-        'Votre déclaration "' +
-        declaration.titre +
-        '" a été supprimée. Motif : ' +
-        req.body.motif,
-      type: "STATUT_MODIFIE",
-    });
+    try {
+      await Notification.create({
+        utilisateurId: declaration.auteurId,
+        titre: "Déclaration supprimée par l'administration",
+        message:
+          'Votre déclaration "' +
+          declaration.titre +
+          '" a été supprimée. Motif : ' +
+          req.body.motif,
+        type: "STATUT_MODIFIE",
+      });
+    } catch (e) {
+      // Une notification ratée ne doit pas faire échouer l'action principale
+      console.error("Notification non créée :", e.message);
+    }
   }
 
   // TODO (binôme 3) : annuler les correspondances PROPOSEE / A_VERIFIER liées.
