@@ -1,9 +1,17 @@
-# Lost & Found – Centre commercial
+# 🧳 Lost & Found – Centre commercial
 
 Application web (API REST) permettant à des visiteurs d'un **centre commercial** de déclarer des objets perdus ou trouvés, de les rapprocher automatiquement, de vérifier la propriété de l'objet puis d'organiser sa restitution. Une interface d'administration (modération, statistiques) complète le dispositif.
 
 **Stack :** Node.js / Express, MongoDB (Mongoose), validation Zod, authentification JWT.
-**Périmètre livré :** le backend (API, base de données, collections Postman). Le frontend React n'est pas réalisé.
+**Périmètre livré :** le backend (API, base de données, collections Postman, documentation Swagger). Le frontend React n'est pas réalisé.
+
+### En un coup d'œil
+
+|          🔐 Sécurité          |                        🤖 Matching                         |           🛡️ Modération            |             📊 Pilotage             |
+| :---------------------------: | :--------------------------------------------------------: | :--------------------------------: | :---------------------------------: |
+| JWT, bcrypt, Helmet, limiteur | Score multi-critères (texte, lieu, date, catégorie, photo) | Signalements, masquage, suspension | Statistiques, export CSV, anomalies |
+
+**Parcours en bref :** Déclaration → Matching → Notifications → Vérification de propriété → Acceptation → Restitution
 
 ---
 
@@ -19,8 +27,9 @@ Application web (API REST) permettant à des visiteurs d'un **centre commercial*
 8. [Choix techniques et justifications](#8-choix-techniques-et-justifications)
 9. [Cas particuliers et cas imprévus](#9-cas-particuliers-et-cas-imprévus)
 10. [Tests et documentation](#10-tests-et-documentation)
-11. [Limites connues et évolutions](#11-limites-connues-et-évolutions)
-12. [Équipe et organisation du travail](#12-équipe-et-organisation-du-travail)
+11. [Documentation Swagger (OpenAPI)](#11-documentation-swagger-openapi)
+12. [Limites connues et évolutions](#12-limites-connues-et-évolutions)
+13. [Équipe et organisation du travail](#13-équipe-et-organisation-du-travail)
 
 ---
 
@@ -38,33 +47,36 @@ Nous avons choisi un **centre commercial** car c'est un lieu très fréquenté o
 | **Modération**          | Signalement de contenus, masquage de déclarations, suspension de comptes, détection d'anomalies                                                                                        |
 | **Vocabulaire**         | « déclaration », « zone », « restitution », « membre »                                                                                                                                 |
 
-**Principe de sécurité central :** la liste des objets trouvés est un secret. Si tout le monde pouvait la consulter, n'importe qui pourrait revendiquer un objet en recopiant sa description. C'est pourquoi aucune route ne permet à un membre de parcourir toutes les déclarations (voir [§8.5](#85-recherche-et-exploration-binôme-2)).
+> [!IMPORTANT]
+> **Principe de sécurité central :** la liste des objets trouvés est un secret. Si tout le monde pouvait la consulter, n'importe qui pourrait revendiquer un objet en recopiant sa description. C'est pourquoi aucune route ne permet à un membre de parcourir toutes les déclarations (voir [§8.5](#85-recherche-et-exploration-binôme-2)).
 
 ---
 
 ## 2. Fonctionnalités
 
-**Comptes et sécurité** : inscription, connexion JWT, profil, changement de mot de passe, désactivation de compte, gestion des utilisateurs par l'administrateur.
-
-**Déclarations** : déclaration d'un objet perdu ou trouvé (catégorie, zone, date de l'événement, photo facultative), consultation et modification encadrées par le statut, suppression logique, historique personnel.
-
-**Recherche et exploration** : moteur de recherche combinant mot-clé, type, catégorie, zone, période et statut, avec tri et pagination ; recherche des catégories et des zones ; historique filtrable d'un membre ; consultation et lecture des notifications.
-
-**Matching et restitution** : rapprochement automatique d'un objet perdu et d'un objet trouvé par un score multi-critères (texte, lieu, date, catégorie, photo), vérification de propriété (preuve privée, question et réponse), acceptation, refus, restitution.
-
-**Notifications** : création automatique à chaque événement important, consultation filtrée et paginée, marquage comme lue.
-
-**Administration et modération** : signalements (création par les membres, traitement par l'administrateur), masquage et restauration de déclarations, suspension de comptes, statistiques et export CSV, détection d'anomalies sur les comptes.
+| Domaine                             | Fonctionnalités                                                                                                                                                                                                                    |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🔐 **Comptes et sécurité**          | inscription, connexion JWT, profil, changement de mot de passe, désactivation de compte, gestion des utilisateurs par l'administrateur                                                                                             |
+| 📝 **Déclarations**                 | déclaration d'un objet perdu ou trouvé (catégorie, zone, date de l'événement, photo facultative), consultation et modification encadrées par le statut, suppression logique, historique personnel                                  |
+| 🔍 **Recherche et exploration**     | moteur de recherche combinant mot-clé, type, catégorie, zone, période et statut, avec tri et pagination ; recherche des catégories et des zones ; historique filtrable d'un membre ; consultation et lecture des notifications     |
+| 🤝 **Matching et restitution**      | rapprochement automatique d'un objet perdu et d'un objet trouvé par un score multi-critères (texte, lieu, date, catégorie, photo), vérification de propriété (preuve privée, question et réponse), acceptation, refus, restitution |
+| 🔔 **Notifications**                | création automatique à chaque événement important, consultation filtrée et paginée, marquage comme lue                                                                                                                             |
+| 🛡️ **Administration et modération** | signalements (création par les membres, traitement par l'administrateur), masquage et restauration de déclarations, suspension de comptes, statistiques et export CSV, détection d'anomalies sur les comptes                       |
 
 ---
 
 ## 3. Architecture du dépôt
+
+### 3.1 Arborescence
 
 ```
 lost-and-found-mall-v2/
 ├── backend/
 │   ├── package.json
 │   ├── .env.example               (modèle de configuration, sans secret)
+│   ├── swagger.js                 (génération automatique de la documentation Swagger)
+│   ├── docs/
+│   │   └── swagger-output.json    (fichier généré par `npm run swagger`, lu par app.js)
 │   ├── scripts/                   (création d'utilisateur, jeux de données, scripts de test)
 │   └── src/
 │       ├── server.js              (point d'entrée : connexion MongoDB puis démarrage)
@@ -82,6 +94,8 @@ lost-and-found-mall-v2/
 ├── docs/                          (documentation complémentaire)
 └── postman/                       (collections Postman exportées)
 ```
+
+### 3.2 Modèle de données
 
 **Les 10 collections MongoDB** : `utilisateurs`, `declarations`, `categories`, `zones`, `correspondances`, `analyses_matching`, `conversations`, `messages`, `signalements`, `notifications`.
 
@@ -116,7 +130,8 @@ L'héritage du diagramme de classes (Utilisateur, Membre, Administrateur) est re
    | `SEUIL_DECLARATIONS_SEMAINE` | Seuil de déclarations par semaine pour la détection d'anomalies                                                                                                                                            |
 
 4. Créer la base : exécuter le contenu de `database/lostfound_mongo.js` dans la console **MONGOSH** de MongoDB Compass. Le script crée les 10 collections avec leurs validateurs, les index et un jeu de données de démonstration.
-   > Attention : le script commence par **supprimer** les collections existantes (`RESET = true`). Ne pas le relancer sur une base dont on veut garder les données.
+   > [!WARNING]
+   > Le script commence par **supprimer** les collections existantes (`RESET = true`). Ne pas le relancer sur une base dont on veut garder les données.
 5. Créer les comptes de test (les comptes du jeu de démonstration ont de faux mots de passe) :
    ```bash
    npm run create-user -- admin@lostfound.tn Admin12345 ADMIN BenAli Karim
@@ -138,6 +153,12 @@ L'héritage du diagramme de classes (Utilisateur, Membre, Administrateur) est re
 | `seed-anomalies.js` | Génère des données pour la détection d'anomalies                                                                                                 |
 | `test-*.js`         | Scripts de test des services (recherche, notifications, signalements, statistiques, administration)                                              |
 
+Commande de documentation (dossier `backend`) :
+
+| Commande          | Usage                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| `npm run swagger` | Régénère `docs/swagger-output.json` à partir des routes (voir [§11](#11-documentation-swagger-openapi)) |
+
 ---
 
 ## 5. Rôles et permissions
@@ -156,34 +177,52 @@ L'héritage du diagramme de classes (Utilisateur, Membre, Administrateur) est re
 | Gérer les comptes (suspendre, réactiver, modifier)                       |          non          |      non       |             oui             |
 | Statistiques, anomalies                                                  |          non          |      non       |             oui             |
 
-Règles transversales : le rôle n'est jamais choisi par le client (toujours `MEMBRE` à l'inscription), le dernier administrateur ne peut pas être supprimé ni désactivé, et l'identifiant de l'auteur d'une déclaration vient toujours du jeton, jamais de la requête.
+> [!NOTE]
+> Règles transversales : le rôle n'est jamais choisi par le client (toujours `MEMBRE` à l'inscription), le dernier administrateur ne peut pas être supprimé ni désactivé, et l'identifiant de l'auteur d'une déclaration vient toujours du jeton, jamais de la requête.
 
 ---
 
 ## 6. Cycle de vie d'un objet perdu
 
-```
-Jour 1  Le propriétaire déclare un objet PERDU                     (déclaration PUBLIEE)
-Jour 2  Un autre membre déclare un objet TROUVE                    (déclaration PUBLIEE)
-        -> le matching compare les deux, propose une correspondance (PROPOSEE)
-        -> les deux membres reçoivent une notification
-        Le propriétaire envoie une preuve privée                   (A_VERIFIER)
-        Le trouveur pose une question, le propriétaire répond
-Jour 3  Le trouveur accepte                                        (ACCEPTEE, déclarations EN_COURS)
-        Remise de l'objet : restitution confirmée                  (déclarations RESTITUEE)
-        -> les autres correspondances ouvertes sont annulées, notifications envoyées
-```
+### 6.1 Scénario type
+
+![Processus de retour d'un objet perdu et trouvé, jours 1 à 3](backend/docs/images/cycle-de-vie.jpeg)
+
+### 6.2 Statuts d'une déclaration
 
 **Statuts d'une déclaration** : `PUBLIEE` → `EN_COURS` (remise en cours) → `RESTITUEE` ; `SUPPRIMEE` (suppression logique). `RESTITUEE` et `SUPPRIMEE` sont des états finaux.
 
+| De         | Vers        | Déclencheur                        |
+| ---------- | ----------- | ---------------------------------- |
+| –          | `PUBLIEE`   | création de la déclaration         |
+| `PUBLIEE`  | `EN_COURS`  | correspondance acceptée            |
+| `EN_COURS` | `RESTITUEE` | restitution confirmée (état final) |
+| `PUBLIEE`  | `SUPPRIMEE` | suppression logique (état final)   |
+
+### 6.3 Statuts d'une correspondance
+
 **Statuts d'une correspondance** : `PROPOSEE`, `A_VERIFIER`, `ACCEPTEE`, `REFUSEE`.
 
-**Règles de modification d'une déclaration** :
+| De                         | Vers         | Déclencheur                               |
+| -------------------------- | ------------ | ----------------------------------------- |
+| –                          | `PROPOSEE`   | matching (score d'au moins 50 %)          |
+| `PROPOSEE`                 | `A_VERIFIER` | preuve privée envoyée par le propriétaire |
+| `A_VERIFIER`               | `ACCEPTEE`   | le trouveur accepte                       |
+| `PROPOSEE` ou `A_VERIFIER` | `REFUSEE`    | le trouveur refuse                        |
 
-- `PUBLIEE` : tous les champs modifiables sauf le type (PERDU / TROUVE), jamais modifiable ;
-- `EN_COURS` : description et photo seulement (on ne change plus ce qui sert au matching) ;
-- `RESTITUEE` et `SUPPRIMEE` : plus modifiable ;
-- suppression refusée si la déclaration est `EN_COURS` ou `RESTITUEE` (historique conservé).
+> [!NOTE]
+> L'acceptation est impossible sans preuve. Dès qu'une correspondance est acceptée, les autres correspondances ouvertes sont annulées.
+
+### 6.4 Règles de modification d'une déclaration
+
+| Statut      | Ce qui est modifiable                                                      | Suppression |
+| ----------- | -------------------------------------------------------------------------- | :---------: |
+| `PUBLIEE`   | tous les champs **sauf le type** (PERDU / TROUVE), jamais modifiable       |     ✅      |
+| `EN_COURS`  | description et photo seulement (on ne change plus ce qui sert au matching) |     ❌      |
+| `RESTITUEE` | rien (état final)                                                          |     ❌      |
+| `SUPPRIMEE` | rien (état final)                                                          |      –      |
+
+La suppression est refusée si la déclaration est `EN_COURS` ou `RESTITUEE` (historique conservé).
 
 ---
 
@@ -191,7 +230,11 @@ Jour 3  Le trouveur accepte                                        (ACCEPTEE, d�
 
 Toutes les routes sont préfixées par `/api`. « Connecté » signifie qu'un jeton `Authorization: Bearer <jeton>` est exigé.
 
-### Authentification et comptes
+> [!TIP]
+> Chaque route peut aussi être explorée et testée directement depuis l'interface Swagger : voir [§11](#11-documentation-swagger-openapi).
+
+<details>
+<summary><b>🔐 Authentification et comptes</b></summary>
 
 | Méthode              | Route                | Accès                                                      |
 | -------------------- | -------------------- | ---------------------------------------------------------- |
@@ -204,7 +247,10 @@ Toutes les routes sont préfixées par `/api`. « Connecté » signifie qu'un je
 | GET / POST           | `/users`             | admin                                                      |
 | GET / PATCH / DELETE | `/users/:id`         | admin                                                      |
 
-### Déclarations, catégories, zones
+</details>
+
+<details>
+<summary><b>📝 Déclarations, catégories, zones</b></summary>
 
 | Méthode               | Route                                                    | Accès                       |
 | --------------------- | -------------------------------------------------------- | --------------------------- |
@@ -215,7 +261,10 @@ Toutes les routes sont préfixées par `/api`. « Connecté » signifie qu'un je
 | GET                   | `/categories`, `/categories/:id`, `/zones`, `/zones/:id` | connecté                    |
 | POST / PATCH / DELETE | `/categories`, `/zones` (et `/:id`)                      | admin                       |
 
-### Recherche et notifications
+</details>
+
+<details>
+<summary><b>🔍 Recherche et notifications</b></summary>
 
 | Méthode | Route                                                | Accès                               |
 | ------- | ---------------------------------------------------- | ----------------------------------- |
@@ -225,7 +274,10 @@ Toutes les routes sont préfixées par `/api`. « Connecté » signifie qu'un je
 | GET     | `/notifications`                                     | connecté (les siennes)              |
 | PATCH   | `/notifications/read-all`, `/notifications/:id/read` | connecté                            |
 
-### Matching et correspondances
+</details>
+
+<details>
+<summary><b>🤝 Matching et correspondances</b></summary>
 
 | Méthode | Route                                         | Accès                                   |
 | ------- | --------------------------------------------- | --------------------------------------- |
@@ -238,7 +290,10 @@ Toutes les routes sont préfixées par `/api`. « Connecté » signifie qu'un je
 | PATCH   | `/correspondances/:id/accepter`, `/refuser`   | celui qui a trouvé l'objet              |
 | PATCH   | `/correspondances/:id/restituer`              | participant ou admin                    |
 
-### Administration
+</details>
+
+<details>
+<summary><b>🛡️ Administration</b></summary>
 
 | Méthode | Route                                                                           | Accès                         |
 | ------- | ------------------------------------------------------------------------------- | ----------------------------- |
@@ -254,7 +309,9 @@ Toutes les routes sont préfixées par `/api`. « Connecté » signifie qu'un je
 | PATCH   | `/admin/anomalies/:id/bloquer`                                                  | admin                         |
 | GET     | `/health`                                                                       | public                        |
 
-Les paramètres, corps de requête et réponses de chaque route sont illustrés par les [collections Postman](#10-tests-et-documentation).
+</details>
+
+Les paramètres, corps de requête et réponses de chaque route sont illustrés par les [collections Postman](#10-tests-et-documentation) et décrits dans la [documentation Swagger](#11-documentation-swagger-openapi).
 
 ---
 
@@ -296,7 +353,16 @@ Toutes les erreurs de l'API ont **le même format** :
 - Un middleware central (`errorHandler`) traduit aussi les erreurs de Zod, de Mongoose (validation, identifiant invalide, doublon), du validateur MongoDB et de JWT.
 - Une route inexistante répond `ROUTE_NOT_FOUND` ; une erreur imprévue répond `INTERNAL_ERROR` sans fuite d'information.
 
-Codes fréquents : `VALIDATION_ERROR` (400), `UNAUTHENTICATED` / `INVALID_TOKEN` (401), `FORBIDDEN` (403), `ROUTE_NOT_FOUND` (404), `EMAIL_ALREADY_USED` / `DUPLICATE_KEY` (409), `TOO_MANY_REQUESTS` (429).
+Codes fréquents :
+
+| Code HTTP | Code applicatif                        |
+| :-------: | -------------------------------------- |
+|    400    | `VALIDATION_ERROR`                     |
+|    401    | `UNAUTHENTICATED` / `INVALID_TOKEN`    |
+|    403    | `FORBIDDEN`                            |
+|    404    | `ROUTE_NOT_FOUND`                      |
+|    409    | `EMAIL_ALREADY_USED` / `DUPLICATE_KEY` |
+|    429    | `TOO_MANY_REQUESTS`                    |
 
 ### 8.4 Sécurité
 
@@ -351,6 +417,8 @@ Le critère retenu est le nombre de documents examinés, plus fiable que les mil
 
 À chaque publication d'une déclaration, le serveur la compare, en arrière-plan, aux déclarations `PUBLIEE` et non masquées du type opposé, d'un autre auteur.
 
+![Fonctionnement du matching](backend/docs/images/matching.jpeg)
+
 | Critère                     | Poids (sans photo) | Poids (avec photos) | Méthode                                                                                                           |
 | --------------------------- | :----------------: | :-----------------: | ----------------------------------------------------------------------------------------------------------------- |
 | Texte (titre + description) |        50 %        |        30 %         | similarité sémantique d'un modèle multilingue (MiniLM) ; repli sur les mots communs si le modèle est indisponible |
@@ -364,7 +432,11 @@ Le critère retenu est le nombre de documents examinés, plus fiable que les mil
 - Les URLs de photos sont contrôlées (protection contre les requêtes vers le réseau interne) et le chargement d'image a un délai maximum.
 - Une correspondance est une **proposition**, pas une vérité : le trouveur peut l'accepter, la refuser, ou demander une vérification.
 
-**Vérification de la propriété.** Le propriétaire envoie une preuve privée (un détail connu de lui seul), le trouveur peut poser une question, le propriétaire répond, puis le trouveur accepte ou refuse. L'acceptation est impossible sans preuve. La déclaration de l'autre personne n'est révélée qu'après acceptation.
+#### Vérification de la propriété
+
+![Vérification de la propriété](backend/docs/images/verification-propriete.jpeg)
+
+Le propriétaire envoie une preuve privée (un détail connu de lui seul), le trouveur peut poser une question, le propriétaire répond, puis le trouveur accepte ou refuse. L'acceptation est impossible sans preuve. La déclaration de l'autre personne n'est révélée qu'après acceptation.
 
 ### 8.7 Notifications
 
@@ -394,7 +466,7 @@ Un graphe reliant utilisateurs, objets et zones est construit à partir des déc
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **1. Deux objets similaires**                    | Le score multi-critères ne suffit pas : il faut une preuve privée du propriétaire et l'acceptation du trouveur. La déclaration de l'autre reste masquée avant acceptation, donc impossible de copier une description                                                           |
 | **2. Plusieurs correspondances**                 | Trois propositions au maximum, triées par score, consultables par l'auteur ; dès qu'une correspondance est acceptée, les autres sont annulées et leurs auteurs prévenus                                                                                                        |
-| **3. Refus puis nouvelle information**           | Une déclaration `PUBLIEE` reste modifiable. Une correspondance refusée reste refusée. Le recalcul n'est pas automatique : il peut être relancé avec `POST /correspondances/analyser/:declarationId` (voir §11)                                                                 |
+| **3. Refus puis nouvelle information**           | Une déclaration `PUBLIEE` reste modifiable. Une correspondance refusée reste refusée. Le recalcul n'est pas automatique : il peut être relancé avec `POST /correspondances/analyser/:declarationId` (voir §12)                                                                 |
 | **4. Deux personnes revendiquent le même objet** | Chaque propriétaire a sa propre correspondance et doit prouver la propriété. Celui qui a trouvé l'objet décide ; l'acceptation d'une correspondance annule les autres                                                                                                          |
 | **5. Correspondance tardive**                    | Chaque nouvelle déclaration est comparée à toutes les déclarations opposées publiées, sans limite d'ancienneté. Le score de date baisse avec l'écart (plus de 90 jours : score minimal), mais un texte, un lieu et une catégorie concordants peuvent encore atteindre le seuil |
 | **6. Objet finalement récupéré**                 | Les deux déclarations passent à `RESTITUEE` (état final, ni modifiable ni supprimable), les correspondances encore ouvertes sont annulées avec notification, une seconde confirmation est refusée                                                                              |
@@ -435,22 +507,107 @@ Import : Postman, _Import_, sélectionner les fichiers. Variable à vérifier : 
 - `docs/search-performance.md` : mesures de performance et justification des index.
 - `backend/scripts/test-*.js` : tests des services.
 - Validation et erreurs : chaque route est testée dans Postman avec ses cas passants et ses cas d'erreur (paramètres invalides, sans jeton, rôle insuffisant).
+- Documentation interactive de l'API : Swagger (voir section suivante).
 
 ---
 
-## 11. Limites connues et évolutions
+## 11. Documentation Swagger (OpenAPI)
 
-- **Pas de frontend** : seul le backend est livré.
-- **Messagerie** : les modèles `Conversation` et `Message` existent dans le schéma, mais aucune route ne les utilise. L'échange entre membres passe par la vérification en question et réponse sur la correspondance.
-- **Historique des événements d'une correspondance** : seuls le statut et les dates sont conservés ; un journal détaillé (qui a fait quoi, quand) serait la prochaine amélioration.
-- **Recalcul après modification** : modifier une déclaration ne relance pas automatiquement le matching.
-- **Notifications non envoyées** : le type `NOUVEAU_MESSAGE` existe, mais n'est pas utilisé (pas de messagerie).
-- **Pagination** : par `skip`, suffisante jusqu'à plusieurs dizaines de milliers de déclarations ; une pagination par curseur serait préférable au-delà.
-- **Tri alphabétique** des catégories et des zones fait en mémoire, ce qui est sans conséquence pour quelques dizaines de lignes.
+L'API est documentée en **OpenAPI 3** avec Swagger. La documentation est **générée automatiquement** à partir des routes : il n'y a pas de fichier à écrire à la main, il suffit de relancer la génération quand les routes changent.
+
+| Élément                | Valeur                                                                                                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| Script de génération   | `backend/swagger.js`                                                                                      |
+| Commande               | `npm run swagger` (à lancer depuis `backend/`)                                                            |
+| Fichier produit        | `backend/docs/swagger-output.json`                                                                        |
+| Outil                  | `swagger-autogen` (format OpenAPI `3.0.0`)                                                                |
+| Point d'entrée analysé | `src/routes/index.js` (les `router.use(...)` et `require(...)` vers chaque fichier de routes sont suivis) |
+| Serveur déclaré        | `http://localhost:<PORT>/api` (valeur de `PORT` du `.env`, `5000` à défaut)                               |
+
+### 11.1 Comment la documentation est produite
+
+1. `swagger-autogen` parcourt les routes et écrit `docs/swagger-output.json`.
+2. La fonction `rangerLesRoutes()` relit ce fichier, puis :
+   - range chaque route dans son **groupe (tag)** d'après le début de son chemin (`/auth/...` → `Auth`, `/declarations/...` → `Declarations`) ;
+   - retire l'exigence de jeton des **routes publiques** ;
+   - conserve un tag écrit à la main (`#swagger.tags`) s'il existe déjà sur la route.
+3. `app.js` lit le fichier final pour afficher l'interface Swagger.
+
+### 11.2 Utilisation
+
+```bash
+cd backend
+npm run swagger     # génère / met à jour docs/swagger-output.json
+npm run dev         # démarre le serveur
+```
+
+Ouvrir ensuite l'interface Swagger dans le navigateur : `http://localhost:3000/api-docs` (le chemin exact est celui défini dans `app.js`).
+
+> [!NOTE]
+> La documentation n'est pas mise à jour toute seule : après l'ajout ou la modification d'une route, relancer `npm run swagger`.
+
+### 11.3 S'authentifier dans Swagger
+
+Le schéma de sécurité est un jeton **Bearer JWT** (`bearerAuth`), appliqué par défaut à toutes les routes (cadenas 🔒 dans l'interface).
+
+Étapes :
+
+1. Appeler `POST /auth/login` depuis Swagger (route publique) avec l'email et le mot de passe.
+2. Copier le jeton JWT renvoyé dans la réponse.
+3. Cliquer sur le bouton **Authorize** et coller le jeton.
+4. Appeler les routes protégées : le jeton est envoyé dans l'en-tête `Authorization: Bearer <jeton>`.
+
+Routes **sans jeton** (pas de cadenas) :
+
+| Route            | Usage           |
+| ---------------- | --------------- |
+| `/health`        | État du serveur |
+| `/auth/register` | Inscription     |
+| `/auth/login`    | Connexion       |
+
+### 11.4 Groupes (tags) affichés dans Swagger
+
+| Préfixe de route   | Groupe          | Description                      |
+| ------------------ | --------------- | -------------------------------- |
+| `/health`          | Health          | État du serveur                  |
+| `/auth`            | Auth            | Inscription / connexion          |
+| `/users`           | Users           | Utilisateurs                     |
+| `/declarations`    | Declarations    | Objets perdus / trouvés          |
+| `/categories`      | Categories      | Référentiel catégories           |
+| `/zones`           | Zones           | Référentiel zones                |
+| `/search`          | Search          | Recherche                        |
+| `/notifications`   | Notifications   | Notifications                    |
+| `/correspondances` | Correspondances | Matching                         |
+| `/admin`           | Admin           | Administration, stats, anomalies |
+| `/signalements`    | Signalements    | Signalements                     |
+
+### 11.5 Ajouter un nouveau groupe ou une nouvelle route publique
+
+Dans `backend/swagger.js` :
+
+| Besoin                                    | Où modifier                                                                            |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| Nouveau groupe (nouveau préfixe de route) | ajouter une ligne dans `TAGS_PAR_PREFIXE` **et** dans la liste `tags` de l'objet `doc` |
+| Nouvelle route accessible sans jeton      | ajouter son chemin dans `ROUTES_PUBLIQUES`                                             |
+| Forcer le groupe d'une route précise      | annoter la route avec `#swagger.tags = ['NomDuGroupe']`                                |
 
 ---
 
-## 12. Équipe et organisation du travail
+## 12. Limites connues et évolutions
+
+| Limite                                                | Détail                                                                                                                                                                                            |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🖥️ **Pas de frontend**                                | seul le backend est livré                                                                                                                                                                         |
+| 💬 **Messagerie**                                     | les modèles `Conversation` et `Message` existent dans le schéma, mais aucune route ne les utilise. L'échange entre membres passe par la vérification en question et réponse sur la correspondance |
+| 🧾 **Historique des événements d'une correspondance** | seuls le statut et les dates sont conservés ; un journal détaillé (qui a fait quoi, quand) serait la prochaine amélioration                                                                       |
+| 🔄 **Recalcul après modification**                    | modifier une déclaration ne relance pas automatiquement le matching                                                                                                                               |
+| 🔕 **Notifications non envoyées**                     | le type `NOUVEAU_MESSAGE` existe, mais n'est pas utilisé (pas de messagerie)                                                                                                                      |
+| 📄 **Pagination**                                     | par `skip`, suffisante jusqu'à plusieurs dizaines de milliers de déclarations ; une pagination par curseur serait préférable au-delà                                                              |
+| 🔤 **Tri alphabétique**                               | des catégories et des zones fait en mémoire, ce qui est sans conséquence pour quelques dizaines de lignes                                                                                         |
+
+---
+
+## 13. Équipe et organisation du travail
 
 | Binôme | Domaine                                     | Membres                           |
 | ------ | ------------------------------------------- | --------------------------------- |
@@ -460,7 +617,9 @@ Import : Postman, _Import_, sélectionner les fichiers. Variable à vérifier : 
 | 4      | Administration, modération, statistiques    | _Loujaine Fersi & Eya Houri_      |
 | 5      | Détection d'anomalies basée sur les graphes | _Molka Guedri_                    |
 
-**Organisation Git :** chaque fonctionnalité ou tâche est développée dans **sa propre branche**, créée à partir de `main` à jour, testée avec Postman, puis intégrée dans `main` par pull request relue par un autre membre. Règles suivies :
+**Organisation Git :** chaque fonctionnalité ou tâche est développée dans **sa propre branche**, créée à partir de `main` à jour, testée avec Postman, puis intégrée dans `main` par pull request relue par un autre membre.
+
+Règles suivies :
 
 - `git pull origin main` avant de créer une branche et avant de pousser ;
 - jamais de commit direct dans `main`, jamais de `push --force` ;
