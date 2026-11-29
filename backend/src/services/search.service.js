@@ -254,7 +254,6 @@ async function searchDeclarations(filtres = {}, options = {}) {
     dateModification: 1,
     photoUrl: 1,
     statut: 1,
-    moderation: 1,
     auteurId: 1,
     categorieId: 1,
     zoneId: 1,

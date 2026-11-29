@@ -153,39 +153,14 @@ lf.createCollection("declarations", {
         "dateEvenement",
       ],
       properties: {
-        type: { enum: ["PERDU", "TROUVE"] },
+        type: { enum: ["PERDU", "TROUVE"] }, // TypeDeclaration
         titre: { bsonType: "string", minLength: 3, maxLength: 120 },
         description: { bsonType: "string", minLength: 5 },
-
-        dateEvenement: { bsonType: "date" },
+        dateEvenement: { bsonType: "date" }, // date de perte / de découverte
         dateCreation: { bsonType: "date" },
-        photoUrl: { bsonType: "string" },
-
-        statut: {
-          enum: ["PUBLIEE", "EN_COURS", "RESTITUEE", "SUPPRIMEE"],
-        },
-
+        photoUrl: { bsonType: "string" }, // optionnel
+        statut: { enum: ["PUBLIEE", "EN_COURS", "RESTITUEE", "SUPPRIMEE"] }, // StatutDeclaration
         dateModification: { bsonType: "date" },
-
-        // MODERATION ADMINISTRATIVE
-        moderation: {
-          bsonType: "object",
-          properties: {
-            estMasquee: {
-              bsonType: "bool",
-            },
-            adminId: {
-              bsonType: ["objectId", "null"],
-            },
-            motif: {
-              bsonType: ["string", "null"],
-            },
-            dateAction: {
-              bsonType: ["date", "null"],
-            },
-          },
-        },
-
         auteurId: { bsonType: "objectId" },
         categorieId: { bsonType: "objectId" },
         zoneId: { bsonType: "objectId" },
