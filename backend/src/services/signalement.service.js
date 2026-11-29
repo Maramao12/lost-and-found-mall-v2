@@ -16,6 +16,9 @@
 const mongoose = require("mongoose");
 const Signalement = require("../models/Signalement");
 const Declaration = require("../models/Declaration");
+const Correspondance = require("../models/Correspondance");
+const Notification = require("../models/Notification");
+const Utilisateur = require("../models/Utilisateur");
 const AppError = require("../utils/AppError");
 const { MOTIF_SIGNALEMENT } = require("../constants/enums");
 
@@ -108,7 +111,12 @@ async function creerSignalement({
   // Vérifier que la déclaration existe.
   const declaration = await Declaration.findById(declarationObjectId);
 
-  if (!declaration) {
+  // Introuvable, supprimée ou masquée : même réponse pour ne rien révéler
+  if (
+    !declaration ||
+    declaration.statut === "SUPPRIMEE" ||
+    (declaration.moderation && declaration.moderation.estMasquee === true)
+  ) {
     throw new AppError(
       404,
       "DECLARATION_NOT_FOUND",
@@ -127,6 +135,32 @@ async function creerSignalement({
       "Vous ne pouvez pas signaler votre propre déclaration.",
     );
   }
+  // Règle anti-fraude : un membre ne voit que ses propres déclarations.
+  // Il ne peut donc signaler que celles liées à l'une de ses correspondances.
+  const mesDeclarationsIds = await Declaration.distinct("_id", {
+    auteurId: membreObjectId,
+  });
+
+  const lien = await Correspondance.exists({
+    $or: [
+      {
+        declarationPerdueId: declarationObjectId,
+        declarationTrouveeId: { $in: mesDeclarationsIds },
+      },
+      {
+        declarationTrouveeId: declarationObjectId,
+        declarationPerdueId: { $in: mesDeclarationsIds },
+      },
+    ],
+  });
+
+  if (!lien) {
+    throw new AppError(
+      404,
+      "DECLARATION_NOT_FOUND",
+      "La déclaration signalée est introuvable.",
+    );
+  }
 
   // Vérifier si le membre a déjà signalé cette déclaration.
   const signalementExistant = await Signalement.findOne({
@@ -143,12 +177,43 @@ async function creerSignalement({
   }
 
   try {
-    return await Signalement.create({
+    const nouveauSignalement = await Signalement.create({
       declarationId: declarationObjectId,
       membreId: membreObjectId,
       motif,
       description,
     });
+
+    // Prévenir les administrateurs actifs.
+    // Une notification qui échoue ne doit pas annuler le signalement.
+    try {
+      const admins = await Utilisateur.find({
+        role: "ADMIN",
+        actif: true,
+      }).select("_id");
+
+      if (admins.length > 0) {
+        await Notification.insertMany(
+          admins.map(function (admin) {
+            return {
+              utilisateurId: admin._id,
+              titre: "Nouveau signalement",
+              message:
+                'La déclaration "' +
+                declaration.titre +
+                '" a été signalée. Motif : ' +
+                motif +
+                ".",
+              type: "NOUVEAU_SIGNALEMENT",
+            };
+          }),
+        );
+      }
+    } catch (e) {
+      console.error("Notification des admins non créée :", e.message);
+    }
+
+    return nouveauSignalement;
   } catch (erreur) {
     // Protection supplémentaire si un index unique existe.
     if (erreur.code === 11000) {

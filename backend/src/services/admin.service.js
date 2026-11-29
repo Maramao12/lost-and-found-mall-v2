@@ -221,6 +221,22 @@ async function resolveReport(id, adminId, donnees) {
   }
 
   await notifierMembre(signalement.membreId, "Signalement traité", message);
+  // 7. Si la déclaration est masquée, prévenir aussi son auteur
+  if (decision === "JUSTIFIE_MASQUER") {
+    try {
+      await notifierMembre(
+        declaration.auteurId,
+        "Déclaration masquée",
+        'Votre déclaration "' +
+          declaration.titre +
+          "\" a été masquée par l'administration à la suite d'un signalement. Motif : " +
+          (commentaireAdmin || signalement.description),
+      );
+    } catch (e) {
+      // Une notification ratée ne doit pas faire échouer le traitement
+      console.error("Notification de l'auteur non créée :", e.message);
+    }
+  }
 
   return {
     signalement,
