@@ -178,6 +178,21 @@ async function getOne(req, res) {
       );
     }
   }
+  // Une déclaration masquée est invisible pour les autres membres.
+  // Son auteur conserve l'accès à sa propre déclaration.
+  // L'administrateur conserve toujours l'accès pour pouvoir la restaurer.
+  if (declaration.moderation?.estMasquee === true) {
+    const auteurId = declaration.auteurId && declaration.auteurId._id;
+    const proprietaire = String(auteurId) === String(req.user._id);
+
+    if (!proprietaire && !estAdmin(req.user)) {
+      throw new AppError(
+        404,
+        "DECLARATION_NOT_FOUND",
+        "Déclaration introuvable",
+      );
+    }
+  }
 
   res.json({ success: true, data: { declaration: declaration } });
 }
@@ -187,6 +202,13 @@ async function getOne(req, res) {
 // ---------------------------------------------------------------------
 async function update(req, res) {
   const declaration = await chargerDeclaration(req.params.id);
+  if (declaration.moderation?.estMasquee === true) {
+    throw new AppError(
+      403,
+      "DECLARATION_MASKED",
+      "Cette déclaration est masquée et ne peut pas être modifiée.",
+    );
+  }
 
   // Pour ne pas révéler l'existence d'une déclaration à un autre membre
   // supprimée : on renvoie 404 ; sinon 403 si ce n'est pas la sienne.

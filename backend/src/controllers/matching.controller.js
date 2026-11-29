@@ -20,7 +20,12 @@ const MAX_PROPOSITIONS = 3; // Top 3 maximum
 async function executerMatchingPourDeclaration(declarationId) {
   const declarationSource = await Declaration.findById(declarationId);
 
-  if (!declarationSource || declarationSource.statut !== "PUBLIEE") {
+  // Une déclaration masquée ne doit jamais participer au matching.
+  if (
+    !declarationSource ||
+    declarationSource.statut !== "PUBLIEE" ||
+    declarationSource.moderation?.estMasquee === true
+  ) {
     return null;
   }
 
@@ -30,6 +35,7 @@ async function executerMatchingPourDeclaration(declarationId) {
     type: typeOppose,
     statut: "PUBLIEE",
     auteurId: { $ne: declarationSource.auteurId },
+    "moderation.estMasquee": { $ne: true },
   });
 
   const resultatsValides = [];
@@ -142,20 +148,64 @@ async function lancerMatchingPourDeclaration(req, res, next) {
 }
 
 // GET /api/correspondances/declaration/:declarationId
+// Sécurité : réservée à l'auteur de la déclaration et à l'admin,
 async function getCorrespondancesParDeclaration(req, res, next) {
   try {
     const { declarationId } = req.params;
 
-    const correspondances = await Correspondance.find({
+    const declaration = await Declaration.findById(declarationId);
+
+    if (!declaration) {
+      return res.status(404).json({
+        success: false,
+        message: "Déclaration introuvable.",
+      });
+    }
+
+    // Une déclaration masquée ne doit pas exposer ses correspondances
+    // aux membres. L'administrateur conserve l'accès.
+    if (
+      declaration.moderation?.estMasquee === true &&
+      req.user.role !== "ADMIN"
+    ) {
+      return res.status(404).json({
+        success: false,
+        message: "Déclaration introuvable.",
+      });
+    }
+
+    let correspondances = await Correspondance.find({
       $or: [
         { declarationPerdueId: declarationId },
         { declarationTrouveeId: declarationId },
       ],
     })
-      .populate("declarationPerdueId", "titre description photoUrl statut")
-      .populate("declarationTrouveeId", "titre description photoUrl statut")
+      .populate(
+        "declarationPerdueId",
+        "titre description photoUrl statut moderation",
+      )
+      .populate(
+        "declarationTrouveeId",
+        "titre description photoUrl statut moderation",
+      )
       .populate("analyseId")
       .sort({ scoreGlobal: -1 });
+
+    // Ne pas afficher les anciennes correspondances liées
+    // à une déclaration masquée aux membres.
+    if (req.user.role !== "ADMIN") {
+      correspondances = correspondances.filter((corr) => {
+        const perdue = corr.declarationPerdueId;
+        const trouvee = corr.declarationTrouveeId;
+
+        return (
+          perdue &&
+          trouvee &&
+          perdue.moderation?.estMasquee !== true &&
+          trouvee.moderation?.estMasquee !== true
+        );
+      });
+    }
 
     return res.json({
       success: true,

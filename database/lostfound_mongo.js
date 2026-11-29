@@ -95,6 +95,8 @@ lf.createCollection("utilisateurs", {
         dateCreation: { bsonType: "date" },
         // Champ ajouté pour représenter l'héritage Membre / Administrateur
         role: { enum: ["MEMBRE", "ADMIN"] },
+        nbDeclarationsSemaine: { bsonType: "number", minimum: 0 },
+        debutSemaine: { bsonType: "date" },
       },
     },
   },
@@ -151,14 +153,39 @@ lf.createCollection("declarations", {
         "dateEvenement",
       ],
       properties: {
-        type: { enum: ["PERDU", "TROUVE"] }, // TypeDeclaration
+        type: { enum: ["PERDU", "TROUVE"] },
         titre: { bsonType: "string", minLength: 3, maxLength: 120 },
         description: { bsonType: "string", minLength: 5 },
-        dateEvenement: { bsonType: "date" }, // date de perte / de découverte
+
+        dateEvenement: { bsonType: "date" },
         dateCreation: { bsonType: "date" },
-        photoUrl: { bsonType: "string" }, // optionnel
-        statut: { enum: ["PUBLIEE", "EN_COURS", "RESTITUEE", "SUPPRIMEE"] }, // StatutDeclaration
+        photoUrl: { bsonType: "string" },
+
+        statut: {
+          enum: ["PUBLIEE", "EN_COURS", "RESTITUEE", "SUPPRIMEE"],
+        },
+
         dateModification: { bsonType: "date" },
+
+        // MODERATION ADMINISTRATIVE
+        moderation: {
+          bsonType: "object",
+          properties: {
+            estMasquee: {
+              bsonType: "bool",
+            },
+            adminId: {
+              bsonType: ["objectId", "null"],
+            },
+            motif: {
+              bsonType: ["string", "null"],
+            },
+            dateAction: {
+              bsonType: ["date", "null"],
+            },
+          },
+        },
+
         auteurId: { bsonType: "objectId" },
         categorieId: { bsonType: "objectId" },
         zoneId: { bsonType: "objectId" },

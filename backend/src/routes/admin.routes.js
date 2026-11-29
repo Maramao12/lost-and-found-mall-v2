@@ -39,6 +39,13 @@ router.use(authenticate);
 router.use(authorize("ADMIN"));
 
 // =====================================================================
+// NOTIFICATIONS ADMIN
+// =====================================================================
+
+// Consultation des notifications de l'administrateur connecté
+router.get("/notifications", asyncHandler(ctrl.listNotifications));
+
+// =====================================================================
 // SIGNALEMENTS
 // =====================================================================
 

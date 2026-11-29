@@ -6,6 +6,7 @@
    ===================================================================== */
 
 const adminService = require("../services/admin.service");
+const notificationService = require("../services/notification.service");
 
 // ---------------------------------------------------------------------
 // F1 + F2
@@ -116,6 +117,28 @@ async function updateUserStatus(req, res) {
     data: { utilisateur },
   });
 }
+// =====================================================================
+// NOTIFICATIONS ADMIN
+// GET /api/admin/notifications
+// =====================================================================
+
+async function listNotifications(req, res) {
+  const resultat = await notificationService.rechercherNotificationsAdmin(
+    {
+      ...req.query,
+
+      // Sécurité : chaque admin consulte uniquement ses notifications.
+      utilisateurId: req.user._id,
+    },
+    req.query,
+  );
+
+  res.json({
+    success: true,
+    data: resultat.data,
+    pagination: resultat.pagination,
+  });
+}
 // ---------------------------------------------------------------------
 // EXPORT
 // ---------------------------------------------------------------------
@@ -129,4 +152,6 @@ module.exports = {
   // Gestion des utilisateurs
   listUsers,
   updateUserStatus,
+  // Notifications administrateur
+  listNotifications,
 };
