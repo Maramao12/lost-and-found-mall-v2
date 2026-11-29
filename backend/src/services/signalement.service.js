@@ -16,6 +16,7 @@
 const mongoose = require("mongoose");
 const Signalement = require("../models/Signalement");
 const Declaration = require("../models/Declaration");
+const Correspondance = require("../models/Correspondance");
 const AppError = require("../utils/AppError");
 const { MOTIF_SIGNALEMENT } = require("../constants/enums");
 
@@ -108,7 +109,12 @@ async function creerSignalement({
   // Vérifier que la déclaration existe.
   const declaration = await Declaration.findById(declarationObjectId);
 
-  if (!declaration) {
+  // Introuvable, supprimée ou masquée : même réponse pour ne rien révéler
+  if (
+    !declaration ||
+    declaration.statut === "SUPPRIMEE" ||
+    (declaration.moderation && declaration.moderation.estMasquee === true)
+  ) {
     throw new AppError(
       404,
       "DECLARATION_NOT_FOUND",
@@ -125,6 +131,32 @@ async function creerSignalement({
       403,
       "OWN_DECLARATION_REPORT",
       "Vous ne pouvez pas signaler votre propre déclaration.",
+    );
+  }
+  // Règle anti-fraude : un membre ne voit que ses propres déclarations.
+  // Il ne peut donc signaler que celles liées à l'une de ses correspondances.
+  const mesDeclarationsIds = await Declaration.distinct("_id", {
+    auteurId: membreObjectId,
+  });
+
+  const lien = await Correspondance.exists({
+    $or: [
+      {
+        declarationPerdueId: declarationObjectId,
+        declarationTrouveeId: { $in: mesDeclarationsIds },
+      },
+      {
+        declarationTrouveeId: declarationObjectId,
+        declarationPerdueId: { $in: mesDeclarationsIds },
+      },
+    ],
+  });
+
+  if (!lien) {
+    throw new AppError(
+      404,
+      "DECLARATION_NOT_FOUND",
+      "La déclaration signalée est introuvable.",
     );
   }
 
