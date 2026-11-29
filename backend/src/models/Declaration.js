@@ -119,7 +119,7 @@ const declarationSchema = new mongoose.Schema(
 // =========================================================
 
 declarationSchema.post("save", function (doc) {
-  if (doc.statut === "PUBLIEE") {
+  if (doc.statut === "PUBLIEE" && doc.moderation?.estMasquee !== true) {
     const {
       executerMatchingPourDeclaration,
     } = require("../controllers/matching.controller");
